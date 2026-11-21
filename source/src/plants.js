@@ -394,3 +394,41 @@ function meshDome(R, lod) {
   mb.lathe([[tr + 0.4, ty - 0.3, M.GOLD], [tr + 0.4, ty + 0.3], [tr * 0.7, ty + 0.6], [tr * 0.7, ty + 2.2], [tr * 0.9, ty + 2.4], [0.3, ty + 3.6], [0.12, ty + 3.8], [0.1, ty + 5.4], [0, ty + 5.6]], { seg: lod ? 8 : 12 });
   return { solid: mb.build(), glass: gl.build(), top: ty };
 }
+
+// bambine e bambini (aggiunta per la città di Virginia): a group of N children around a centre, built standing with
+// arms down, facing +z in their own frame. mode 0: girotondo (facing the centre, holding hands); mode 1: rincorsa
+// (running round a wider ring). The vertex shader (mat KID) swings the limbs and turns the ring, so the layout here must
+// match kidRing() in sh_scene.js. Vertex params: ea = colour slot x 40 (0 skin, 1 hair, 2 shirt, 3 trousers,
+// 4 shoes, 5 skirt), eb = limb (0 body, 1/2 arm +x/-x, 3/4 leg +x/-x), ec = mode x 128 + N x 16 + child index.
+const KID_R = (mode, n) => (mode ? 3.2 : 0.55 / sin(PI / n));
+function meshKids(mode, n, seed) {
+  const mb = new MB(1 << 13), rng = RNG(seed), R = KID_R(mode, n);
+  mb.mat = M.KID;
+  const part = (slot, limb, prof, o) => { mb.ea = slot * 40; mb.eb = limb; mb.lathe(prof, o); };
+  const ball = (cy, r, k = 8, from = -90, to = 90) => { const p = []; for (let j = 0; j <= k; j++) { const a = (from + (to - from) * j / k) * DEG; p.push([max(0, r * cos(a)), cy + r * sin(a)]); } return p; };
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU, cx = R * cos(a), cz = R * sin(a), psi = mode ? -a : atan2(-cos(a), -sin(a));
+    mb.fr = [cx, 0, cz, cos(psi), sin(psi), 1]; mb.ec = mode * 128 + n * 16 + i;
+    const girl = rng() < 0.5, hair = girl ? (rng() < 0.55 ? 2 : 3) : 1;
+    for (const sx of [1, -1]) {
+      const lx = sx * 0.075, ax = sx * 0.165, leg = sx > 0 ? 3 : 4, arm = sx > 0 ? 1 : 2;
+      part(4, leg, [[0.001, 0], [0.058, 0], [0.062, 0.035], [0.05, 0.075], [0, 0.08]], { seg: 8, cx: lx, cz: 0.02 });
+      part(3, leg, [[0.046, 0.06], [0.05, 0.33], [0.062, 0.6], [0.04, 0.68], [0, 0.69]], { seg: 8, cx: lx });
+      part(2, arm, [[0.043, 0.8], [0.047, 0.95], [0.03, 1.0], [0, 1.01]], { seg: 8, cx: ax });
+      part(0, arm, [[0.03, 0.55], [0.034, 0.6], [0.036, 0.82]], { seg: 7, cx: ax });
+      part(0, arm, ball(0.54, 0.038, 4), { seg: 7, cx: ax });
+    }
+    part(2, 0, [[0.07, 0.6], [0.118, 0.62], [0.126, 0.76], [0.132, 0.9], [0.118, 0.99], [0.06, 1.03], [0, 1.035]], { seg: 12 });
+    if (girl) part(5, 0, [[0.001, 0.5], [0.2, 0.5], [0.185, 0.54], [0.14, 0.7], [0.124, 0.8], [0, 0.81]], { seg: 14 });
+    else part(3, 0, [[0.001, 0.56], [0.128, 0.56], [0.126, 0.7], [0, 0.71]], { seg: 12 });
+    part(0, 0, [[0.042, 1.0], [0.042, 1.09], [0, 1.1]], { seg: 8 });
+    part(0, 0, ball(1.17, 0.1, 9), { seg: 14 });
+    // hair: a cap over the crown and the back of the head; long hair falls down the back, a ponytail sticks out
+    part(1, 0, ball(1.172, 0.108, 6, 18, 90), { seg: 14 });
+    part(1, 0, ball(1.172, 0.108, 5, -40, 22), { seg: 10, a0: PI * 1.02, a1: PI * 1.98 });
+    if (hair === 2) part(1, 0, [[0.112, 0.86], [0.124, 0.95], [0.12, 1.1], [0.11, 1.18]], { seg: 9, a0: PI * 1.05, a1: PI * 1.95 });
+    if (hair === 3) part(1, 0, ball(1.12, 0.045, 5).map(([r, y]) => [r * 0.9, y + (y - 1.12) * 1.2]), { seg: 8, cz: -0.13 });
+  }
+  mb.fr = null; mb.ec = 0; mb.ea = 0; mb.eb = 0;
+  return mb.build();
+}

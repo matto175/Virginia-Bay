@@ -1,6 +1,6 @@
 // shaders 2/4: instancing, GPU culling, materials (G-buffer) and shadow casters
 // material ids, shared by mesh generators and shaders
-const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, LEAF: 32 };
+const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, LEAF: 32 };
 // leaf atlas tiles (material = M.LEAF + tile): crowns, then vines (TRAIL fringe, VLEAF / VBLOSSOM carpets)
 const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9 };
 
@@ -78,11 +78,53 @@ fn seaWave(p: vec2f, fade: vec4f) -> vec3f {
   for (var k = 0; k < 4; k++) { let w = SEAW[k]; let ph = dot(w.xy, p) - w.w * t; let a = w.z * fade[k] * calm; o += vec3f(a * sin(ph), w.xy * (a * cos(ph))); }
   return o;
 }
+// bambine e bambini (aggiunta): limbs swing about shoulders and hips in each child's own frame, then the ring turns.
+// Mirrors meshKids()/KID_R in plants.js. mode 0 girotondo: side steps holding hands, every 14 s "tutti giu per terra"
+// (they sit down, then stand up); mode 1 rincorsa: running round a wider ring
+struct KP { p: vec3f, n: vec3f }
+fn rotX(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
+fn rotZ(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+fn kidPose(pos: vec3f, nrm: vec3f, ext: vec4f, sd: f32) -> KP {
+  let code = u32(ext.w * 255. + .5); let run = (code >> 7u) == 1u; let N = f32((code >> 4u) & 7u); let ki = f32(code & 7u);
+  let limb = u32(ext.z * 255. + .5);
+  let a = ki / N * 6.2831853; let R = select(.55 / sin(PI / N), 3.2, run);
+  let cc = R * vec2f(cos(a), sin(a)); let psi = select(atan2(-cos(a), -sin(a)), -a, run); let cs = cos(psi); let sn = sin(psi);
+  let d = pos.xz - cc;
+  var kp = vec3f(d.x * cs - d.y * sn, pos.y, d.x * sn + d.y * cs); var kn = vec3f(nrm.x * cs - nrm.z * sn, nrm.y, nrm.x * sn + nrm.z * cs);
+  let T = view.cam.w * view.misc.w + sd * 50.;
+  // girotondo clock: turning for 10.5 s of every 14, then down and up again
+  let cyc = floor(T / 14.); let f = T - cyc * 14.; let te = select(cyc * 10.5 + min(f, 10.5), T, run);
+  let down = select(ss(10.5, 11.2, f) * (1. - ss(12.8, 13.7, f)), 0., run);
+  let ph = te * select(5.5, 10.5, run) + ki * 1.9 + sd * 30.;
+  if (limb > 0u) {
+    let arm = limb < 3u; let sx = select(-1., 1., (limb & 1u) == 1u); let pv = vec3f(sx * select(.075, .165, arm), select(.64, .98, arm), 0.);
+    var ang = 0.; var r = kp - pv; var rn = kn;
+    if (run) {
+      ang = select(.75, -.85, arm) * sx * sin(ph); r = rotX(r, ang); rn = rotX(rn, ang);
+      if (arm) { r = rotZ(r, sx * .18); rn = rotZ(rn, sx * .18); }
+    } else if (arm) {
+      let up = sx * (1.12 - .5 * down); r = rotX(rotZ(r, up), -.25 - .6 * down); rn = rotX(rotZ(rn, up), -.25 - .6 * down);
+    } else {
+      let st = sx * .16 * sin(ph) * (1. - down); r = rotZ(r, st); rn = rotZ(rn, st);
+      r = rotX(r, -1.45 * down); rn = rotX(rn, -1.45 * down);
+    }
+    kp = pv + r; kn = rn;
+  }
+  // running: lean in and bounce; girotondo: a little bob, then sit down
+  if (run) { kp = rotX(kp, .14); kn = rotX(kn, .14); kp.y += abs(sin(ph)) * .07; } else { kp.y += abs(sin(ph)) * .025 * (1. - down) - .56 * down; }
+  var o = vec2f(kp.x * cs + kp.z * sn, -kp.x * sn + kp.z * cs) + cc; var on = vec2f(kn.x * cs + kn.z * sn, -kn.x * sn + kn.z * cs);
+  // the ring turns: running at ~3 m/s, the girotondo at a walk
+  let th = te * select(.75, 3. / R, run); let c = cos(th); let s = sin(th);
+  o = vec2f(o.x * c - o.y * s, o.x * s + o.y * c); on = vec2f(on.x * c - on.y * s, on.x * s + on.y * c);
+  return KP(vec3f(o.x, kp.y, o.y), vec3f(on.x, kn.y, on.y));
+}
 fn transform(v: VI) -> VO {
   let e = vis[v.ii]; let it = inst[e & 0xffffffu];
   let mat = u32(v.ext.x * 255. + .5);
   let s = vec3f(it.p.w, it.p.w * it.sy, it.p.w);
-  let lp = v.pos * s;
+  var vp = v.pos; var vn = v.nrm.xyz;
+  if (mat == 18u) { let k = kidPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
+  let lp = vp * s;
   var q = it.q; var org = it.p.xyz;
   if (mat == 0u && v.ext.w > .99) {
     // podium crystals hover and turn on their own slow clocks (misc.w = 0 while baking shadows: middle height)
@@ -96,7 +138,7 @@ fn transform(v: VI) -> VO {
     wp.y = seaWave(wp.xz, clamp(vec4f(2.) - length(lp.xz) * ${((SEA_GROW - 1) * SEAK).toFixed(4)} * vec4f(.1765, .2857, .4615, .75), vec4f(0.), vec4f(1.))).x;
   }
   if (mat == 7u || mat == 11u || mat >= 32u) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
-  var n = qrot(q, v.nrm.xyz / s);
+  var n = qrot(q, vn / s);
   if (mat == 8u) {
     // hovering craft loop around the rings; moored ones only bob
     let sd = f32(it.tint >> 24u) / 255.; let r = length(it.p.xz); let t = view.cam.w;
@@ -286,6 +328,11 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   if (h < .3) { let dk = ss(.3, -.4, h); o.alb *= mix(1., .62, dk); o.rough = mix(o.rough, .3, dk * ss(-.5, .3, h)); o.alb = mix(o.alb, vec3f(.05, .09, .05), ss(.5, .75, L.g * .5 + A.r) * ss(-.5, -3., h) * .8); }
   return o;
 }
+// bambini: skin, hair, bright clothes, trousers (linear albedo)
+const KSKIN = array<vec3f, 4>(vec3f(.86, .6, .46), vec3f(.7, .44, .3), vec3f(.42, .23, .13), vec3f(.22, .11, .06));
+const KHAIR = array<vec3f, 5>(vec3f(.05, .035, .025), vec3f(.16, .08, .035), vec3f(.55, .38, .16), vec3f(.32, .11, .04), vec3f(.025, .02, .018));
+const KCLOTH = array<vec3f, 8>(vec3f(.75, .05, .04), vec3f(.85, .62, .04), vec3f(.1, .35, .78), vec3f(.12, .5, .1), vec3f(.85, .25, .45), vec3f(.9, .3, .03), vec3f(.35, .12, .65), vec3f(.8, .8, .76));
+const KPANTS = array<vec3f, 4>(vec3f(.06, .12, .28), vec3f(.025, .04, .1), vec3f(.4, .33, .2), vec3f(.15, .15, .17));
 const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(.42, .3, .66), vec3f(.26, .32, .66), vec3f(.7, .68, .62), vec3f(.6, .12, .34), vec3f(.52, .4, .72), vec3f(.84, .5, .58));
 @fragment fn fs(i: VO) -> GO {
   // all derivatives first, while control flow is uniform
@@ -397,6 +444,17 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     let s = vec3f(1., .22, 1.); let A = tri(tNoiseA, i.lp * s, dx * s, dy * s, w, 1.3); let B = tri(tNoiseA, p, dx, dy, w, 4.);
     o.alb = mix(vec3f(.13, .1, .075), vec3f(.3, .27, .22), A.r * A.r * 1.6) * (.6 + .7 * B.a) * (.5 + .5 * i.tint.g); o.rough = .9; o.nb = triN(i.lp * s, dx * s, dy * s, w, 2.2, true) * 1.4;
   } else if (mat == 8u) { o.alb = vec3f(.84, .86, .88); o.metal = 1.; o.rough = .2; }
+  else if (mat == 18u) {
+    // bambini: colours picked per child (group seed in tint.a, child in uv.z); slot in uv.x
+    let slot = u32(i.uv.x * 255. + .5) / 40u; let kid = floor(i.uv.z * 255. + .5); let r = h21(vec2f(kid * 3.7 + 1., i.tint.a * 255. + 11.));
+    let pick = u32(r * 1024.); let A = tri(tNoiseA, p, dx, dy, w, 6.);
+    if (slot == 0u) { o.alb = KSKIN[pick & 3u]; o.rough = .55; }
+    else if (slot == 1u) { o.alb = KHAIR[(pick >> 2u) % 5u] * (.85 + .3 * A.r); o.rough = .45; }
+    else if (slot == 2u) { o.alb = KCLOTH[(pick >> 5u) & 7u] * (.9 + .15 * A.r); o.rough = .85; }
+    else if (slot == 3u) { o.alb = KPANTS[(pick >> 8u) & 3u] * (.9 + .15 * A.r); o.rough = .8; }
+    else if (slot == 5u) { o.alb = KCLOTH[((pick >> 5u) + 3u) & 7u] * (.9 + .15 * A.r); o.rough = .8; }
+    else { o.alb = select(vec3f(.06, .05, .05), vec3f(.78, .78, .76), (pick & 64u) != 0u); o.rough = .5; }
+  }
   else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .22; o.rough = .9; o.trans = .2; } // cypress core, planter soil
   else if (mat == 12u) {
     let g = p.xz / .9; let f = min(fract(g), 1. - fract(g)) * .9; let m = marble(p, dx, dy, w, vec3f(0.));

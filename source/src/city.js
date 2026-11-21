@@ -103,6 +103,16 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     }
   }
 
+  // bambine e bambini che giocano (aggiunta): un girotondo su ogni viale dell'anello civico, una rincorsa sui viali del
+  // quartiere dei giardini. Fixed yaws, no rng() calls, so the rest of the city is built exactly as before.
+  // Moving geometry: not baked into the static shadows.
+  const tKids = [0, 1].map((m) => [0, 1, 2].map((v) => type([meshKids(m, m ? 4 : 6, 900 + m * 10 + v)], K.SOLID, 1e9, 1e9, 450, 0, NO_BAKE)));
+  for (let k = 0; k < 6; k++) for (const [m, r] of [[0, 162], [1, 282]]) {
+    const s = SPOKES[k], x = r * cos(s), z = r * sin(s);
+    if (zoneOf(x, z) !== (m ? 4 : 2) || edgeDist(x, z) < (m ? 6 : 4)) continue;
+    put(tKids[m][(k + m) % 3], x, LAND, z, 1, qYaw(k * 1.7 + m), rgb(1, 1, 1, (k * 2 + m + 1) / 13));
+    if (AUTO) console.log(`bambini ${m ? 'rincorsa' : 'girotondo'} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
+  }
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   for (const s of SPOKES) for (let r = 128; r < 640; r += 8.5) for (const sd of [-1, 1]) {

@@ -179,6 +179,7 @@ const POSES = [
   [0, 41.8, 56.5, 0, 62.5, 0],
   [215, 34, 285, 0, 22, 0],
   [-869.4, 18.3, 139.7, -1092.4, -22, -61],
+  [4.5, 11.9, 169.5, 0, 10.7, 162], // 7: il girotondo sul viale sud (aggiunta)
 ];
 // 60 s path: position + look-at every 2.5 s on one Catmull-Rom spline (<= 150 m and ~80 degrees between points)
 const FLY = new Float32Array([
