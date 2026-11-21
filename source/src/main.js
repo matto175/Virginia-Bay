@@ -53,7 +53,7 @@ const mipView = (t, m) => t.createView({ baseMipLevel: m, mipLevelCount: 1 });
 const genMips = (e, t) => { for (let i = 1; i < t.mipLevelCount; i++) { const r = e.beginRenderPass({ colorAttachments: [colorAtt(mipView(t, i), true)] }); r.setPipeline(pMip[t.format]); r.setBindGroup(0, blitBG(mipView(t, i - 1))); r.draw(3); r.end(); } };
 // load checkpoint: wait for the GPU so work never piles up on a slow chip (?log prints timings)
 const T0 = performance.now(), ck = async (m) => { await Q.onSubmittedWorkDone(); if (QP.has('log')) console.log(`${((performance.now() - T0) / 1000).toFixed(2)} s  ${m}`); };
-await say('Mixing marble…', 0.05);
+await say('Mescolo il marmo…', 0.05);
 const mipsOf = (n) => 32 - Math.clz32(n); // full mip chain length for size n
 const tNoiseA = tex(NOISEPX, NOISEPX, 'rgba8unorm', RT, { mips: mipsOf(NOISEPX) }), tNoiseN = tex(NOISEPX, NOISEPX, 'rgba8unorm', RT, { mips: mipsOf(NOISEPX) }), tLeaf = tex(LEAFPX * 4, LEAFPX * 3, 'rgba8unorm', RT, { mips: mipsOf(LEAFPX) - 1 }); // leaf atlas: 4 x 3 tiles
 {
@@ -119,7 +119,7 @@ function shadowMat(at, cx, cy, cz, R, d0, d1, size, cull) {
 }
 
 // sky table and environment light (baked once)
-await say('Lighting the sky…', 0.1);
+await say('Accendo il cielo…', 0.1);
 const tSky = tex(256, 128, HDR, RT), tEnvRaw = tex(256, 256, HDR, RT, { layers: 6, mips: 9 }), tEnv = tex(256, 256, HDR, RT, { layers: 6, mips: 6 }), tIrr = tex(16, 16, HDR, RT, { layers: 6 });
 const cubeView = (t, o = {}) => t.createView({ dimension: 'cube', ...o });
 {
@@ -143,12 +143,12 @@ const cubeView = (t, o = {}) => t.createView({ dimension: 'cube', ...o });
 }
 
 // the world: meshes, instances, levels of detail
-await say('Raising the city…', 0.2);
+await say('Costruisco la città…', 0.2);
 keep('atlantisLoad', 1);
 addEventListener('pagehide', () => keep('atlantisLoad', ''));
 const Wd = buildWorld();
 landY = Wd.ground; setHard(Wd.hard); // collision ground: the terrain as this level draws it near the camera; and the buildings
-await say('Planting gardens…', 0.7);
+await say('Pianto i giardini…', 0.7);
 let nV = 0, nIx = 0;
 for (const m of Wd.meshes) { m.v0 = nV; m.i0 = nIx; m.ni = m.ib.length; nV += m.nv; nIx += m.ni; }
 // upload each mesh separately and drop it, so geometry never sits in memory twice (phones)
@@ -226,7 +226,7 @@ const pCrystal = fxPipe('fsCrystal', 'back', true), pWater = fxPipe('fsWater', '
 
 // shadow maps: three baked, one following the camera
 await ck('scene pipelines');
-await say('Casting shadows…', 0.8);
+await say('Disegno le ombre…', 0.8);
 // sizes: SHN in quality.js; with no cascade one texel stands in
 const D16 = 'depth16unorm', DFAR = SH32 ? DEPTH : D16;
 const tSh = [tex(SHN[0] || 1, SHN[0] || 1, DEPTH, RT), tex(SHN[1], SHN[1], D16, RT), tex(SHN[2], SHN[2], DFAR, RT), tex(SHN[3], SHN[3], DFAR, RT)];
@@ -609,7 +609,7 @@ for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.a
 // the scene keeps rendering, blurred, behind the menu
 const ui = (m) => { if (dead) return; menu = m; body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) release(); };
 $('d').onclick = () => {
-  ui(false); $('d').textContent = 'Resume';
+  ui(false); $('d').textContent = 'Riprendi';
   // phones: full screen and landscape; if refused the style sheet still rotates the page
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0); else capture();
 };
@@ -621,7 +621,7 @@ $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.classN
 
 // draw the first frames and wait for the GPU (pipelines compile on first use) before revealing
 lookAt(...POSES[4]); // the scene opens on viewpoint 5: the inner island, domes and crystal against the sun
-await say('Letting the light in…', 1);
+await say('Faccio entrare la luce…', 1);
 render(); await Q.onSubmittedWorkDone();
 setTimeout(() => { keep('atlantisLoad', ''); keep('atlantisLost', ''); }, 15e3); // the load counts as survived after 15 s
 if (!AUTO) { ui(true); requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); }); } else { body.className = 'g'; window.__ready = true; }
