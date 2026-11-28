@@ -103,16 +103,34 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     }
   }
 
-  // bambine e bambini che giocano (aggiunta): un girotondo su ogni viale dell'anello civico, una rincorsa sui viali del
-  // quartiere dei giardini. Fixed yaws, no rng() calls, so the rest of the city is built exactly as before.
-  // Moving geometry: not baked into the static shadows.
-  const tKids = [0, 1].map((m) => [0, 1, 2].map((v) => type([meshKids(m, m ? 4 : 6, 900 + m * 10 + v)], K.SOLID, 1e9, 1e9, 450, 0, NO_BAKE)));
-  for (let k = 0; k < 6; k++) for (const [m, r] of [[0, 162], [1, 282]]) {
-    const s = SPOKES[k], x = r * cos(s), z = r * sin(s);
-    if (zoneOf(x, z) !== (m ? 4 : 2) || edgeDist(x, z) < (m ? 6 : 4)) continue;
-    put(tKids[m][(k + m) % 3], x, LAND, z, 1, qYaw(k * 1.7 + m), rgb(1, 1, 1, (k * 2 + m + 1) / 13));
-    if (AUTO) console.log(`bambini ${m ? 'rincorsa' : 'girotondo'} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
+  // bambine e bambini che giocano, e animali (aggiunta per Virginia Bay). On the avenues (spokes): girotondi and palla in
+  // the civic ring, rincorse and corda in the gardens, about 100 children. Animals walk round clearings between the
+  // avenues, claimed in occ before the trees and flowers are planted so these leave them open. Fixed yaws, no rng()
+  // calls, so the rest of the city is built as before. Moving geometry: not baked into the static shadows.
+  const GAMES = [[0, 6, 162, 2], [1, 4, 282, 4], [2, 5, 194, 2], [3, 3, 352, 6]]; // game, children, radius, zone
+  const tKids = GAMES.map(([m, n]) => [0, 1, 2].map((v) => type([meshKids(m, n, 900 + m * 10 + v)], K.SOLID, 1e9, 1e9, 450, 0, NO_BAKE)));
+  let nKids = 0;
+  for (let k = 0; k < 6; k++) for (let g = 0; g < 4; g++) {
+    const [m, n, r, zn] = GAMES[g], s = SPOKES[k], x = r * cos(s), z = r * sin(s);
+    if (zoneOf(x, z) !== zn || edgeDist(x, z) < (m === 1 ? 6 : 4)) continue;
+    put(tKids[g][(k + m) % 3], x, LAND, z, 1, qYaw(m === 3 ? -s : k * 1.7 + m), rgb(1, 1, 1, (k * 4 + g + 1) / 25)); nKids += n;
+    if (AUTO) console.log(`bambini gioco ${m} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
   }
+  // animals: species, how many, zone, angle off the avenue (degrees), clearing radius
+  const HERDS = [[0, 2, 4, 30, 11], [1, 2, 6, 16, 6.5], [2, 3, 6, -16, 4], [0, 3, 6, 32, 11]];
+  const tAni = HERDS.map(([sp, n]) => [0, 1].map((v) => type([meshAnimals(sp, n, 700 + sp * 10 + v)], K.SOLID, 1e9, 1e9, sp ? 300 : 500, 0, NO_BAKE)));
+  let nAni = 0;
+  for (let k = 0; k < 6; k++) for (let h = 0; h < HERDS.length; h++) {
+    const [sp, n, zn, da, cr] = HERDS[h];
+    for (let tr = 0; tr < 24; tr++) {
+      const t = SPOKES[k] + (da + (tr % 2 ? 1 : -1) * floor(tr / 2) * 2.5) * DEG, ro = zn === 4 ? RB.mid(t) : RB.cho(t), ri = zn === 4 ? RB.chi(t) : RB.gar(t), r = (ro + ri) / 2, x = r * cos(t), z = r * sin(t);
+      if (zoneOf(x, z) !== zn || edgeDist(x, z) < cr + 1 || spokeLat(x, z) < cr + 9 || !free(x, z, cr)) continue;
+      put(tAni[h][k % 2], x, LAND, z, 1, qYaw(k * 2.3), rgb(1, 1, 1, (k * 3 + h + 1) / 19)); occ.push([x, z, cr]); nAni += n;
+      if (AUTO) console.log(`animali specie ${sp} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
+      break;
+    }
+  }
+  console.log(`bambini ${nKids} · animali ${nAni}`);
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   for (const s of SPOKES) for (let r = 128; r < 640; r += 8.5) for (const sd of [-1, 1]) {

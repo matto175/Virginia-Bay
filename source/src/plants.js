@@ -395,20 +395,27 @@ function meshDome(R, lod) {
   return { solid: mb.build(), glass: gl.build(), top: ty };
 }
 
-// bambine e bambini (aggiunta per la città di Virginia): a group of N children around a centre, built standing with
-// arms down, facing +z in their own frame. mode 0: girotondo (facing the centre, holding hands); mode 1: rincorsa
-// (running round a wider ring). The vertex shader (mat KID) swings the limbs and turns the ring, so the layout here must
-// match kidRing() in sh_scene.js. Vertex params: ea = colour slot x 40 (0 skin, 1 hair, 2 shirt, 3 trousers,
-// 4 shoes, 5 skirt), eb = limb (0 body, 1/2 arm +x/-x, 3/4 leg +x/-x), ec = mode x 128 + N x 16 + child index.
-const KID_R = (mode, n) => (mode ? 3.2 : 0.55 / sin(PI / n));
+// bambine e bambini (aggiunta per Virginia Bay): a group of N children, built standing with arms down, each facing +z in
+// its own frame. Games (mode): 0 girotondo (ring facing the centre, holding hands), 1 rincorsa (running round a wider
+// ring), 2 palla (ring passing a ball across), 3 corda (two turn a rope, one jumps). The vertex shader (mat KID,
+// kidPose in sh_scene.js) swings the limbs and moves ball, rope and rings, so the layout (kidSpot) must match it there.
+// Vertex params: ea = colour slot x 30 (0 skin, 1 hair, 2 shirt, 3 trousers, 4 shoes, 5 skirt, 6 ball, 7 rope),
+// eb = limb (0 body, 1/2 arm +x/-x, 3/4 leg +x/-x, 5 ball, 6 rope), ec = mode x 64 + N x 8 + child index.
+const KID_R = (mode, n) => [0.55 / sin(PI / n), 3.2, 2.2][mode] || 0;
+// centre (x, z) and facing angle psi (+z turned by psi) of child i
+const kidSpot = (mode, n, i) => {
+  if (mode === 3) return [[-1.6, 0, PI / 2], [1.6, 0, -PI / 2], [0, 0, 0]][i];
+  const a = i / n * TAU, R = KID_R(mode, n);
+  return [R * cos(a), R * sin(a), mode === 1 ? -a : atan2(-cos(a), -sin(a))];
+};
 function meshKids(mode, n, seed) {
-  const mb = new MB(1 << 13), rng = RNG(seed), R = KID_R(mode, n);
+  const mb = new MB(1 << 13), rng = RNG(seed);
   mb.mat = M.KID;
-  const part = (slot, limb, prof, o) => { mb.ea = slot * 40; mb.eb = limb; mb.lathe(prof, o); };
+  const part = (slot, limb, prof, o) => { mb.ea = slot * 30; mb.eb = limb; mb.lathe(prof, o); };
   const ball = (cy, r, k = 8, from = -90, to = 90) => { const p = []; for (let j = 0; j <= k; j++) { const a = (from + (to - from) * j / k) * DEG; p.push([max(0, r * cos(a)), cy + r * sin(a)]); } return p; };
   for (let i = 0; i < n; i++) {
-    const a = i / n * TAU, cx = R * cos(a), cz = R * sin(a), psi = mode ? -a : atan2(-cos(a), -sin(a));
-    mb.fr = [cx, 0, cz, cos(psi), sin(psi), 1]; mb.ec = mode * 128 + n * 16 + i;
+    const [cx, cz, psi] = kidSpot(mode, n, i);
+    mb.fr = [cx, 0, cz, cos(psi), sin(psi), 1]; mb.ec = mode * 64 + n * 8 + i;
     const girl = rng() < 0.5, hair = girl ? (rng() < 0.55 ? 2 : 3) : 1;
     for (const sx of [1, -1]) {
       const lx = sx * 0.075, ax = sx * 0.165, leg = sx > 0 ? 3 : 4, arm = sx > 0 ? 1 : 2;
@@ -428,6 +435,82 @@ function meshKids(mode, n, seed) {
     part(1, 0, ball(1.172, 0.108, 5, -40, 22), { seg: 10, a0: PI * 1.02, a1: PI * 1.98 });
     if (hair === 2) part(1, 0, [[0.112, 0.86], [0.124, 0.95], [0.12, 1.1], [0.11, 1.18]], { seg: 9, a0: PI * 1.05, a1: PI * 1.95 });
     if (hair === 3) part(1, 0, ball(1.12, 0.045, 5).map(([r, y]) => [r * 0.9, y + (y - 1.12) * 1.2]), { seg: 8, cz: -0.13 });
+  }
+  mb.fr = null; mb.ec = mode * 64 + n * 8;
+  // palla: one ball at the centre (moved by the shader); corda: a rope along x between the turners' hands
+  if (mode === 2) part(6, 5, ball(0, 0.11, 7), { seg: 12 });
+  if (mode === 3) {
+    mb.ea = 7 * 30; mb.eb = 6; const K = 24, r = 0.022, i0 = mb.nv;
+    for (let k = 0; k <= K; k++) { const x = -1.4 + 2.8 * k / K; for (let j = 0; j < 4; j++) { const a = j / 4 * TAU; mb.v(x, 0.85 + r * cos(a), r * sin(a), 0, cos(a), sin(a)); } }
+    for (let k = 0; k < K; k++) for (let j = 0; j < 4; j++) { const a = i0 + k * 4, b = a + 4; mb.quad(a + j, a + (j + 1) % 4, b + (j + 1) % 4, b + j); }
+  }
+  mb.ec = 0; mb.ea = 0; mb.eb = 0;
+  return mb.build();
+}
+
+// animali (aggiunta per Virginia Bay): N of one species walking round a ring of radius ANI[s].R, each facing along it.
+// Species: 0 cavallo, 1 volpe, 2 capibara. Built standing, facing +z; aniPose in sh_scene.js swings legs, tail and head
+// about the pivots in ANI and walks the ring. Vertex params: ea = colour slot x 60 (0 coat, 1 dark: hooves, mane, nose,
+// 2 light: blaze, tail tip, 3 eye), eb = part (0 body, 1/2 front leg +x/-x, 3/4 back leg +x/-x, 5 tail, 6 head),
+// ec = species x 64 + N x 8 + index.
+const ANI = [
+  { R: 9, hip: [0.17, 1.12, 0.62] }, // cavallo: legs hang from y 1.12, 0.62 m ahead of and behind the middle
+  { R: 5, hip: [0.065, 0.3, 0.2] }, // volpe
+  { R: 2.6, hip: [0.13, 0.32, 0.3] }, // capibara
+];
+function meshAnimals(sp, n, seed) {
+  const mb = new MB(1 << 13), rng = RNG(seed), R = ANI[sp].R;
+  mb.mat = M.ANIMAL;
+  // a lathe profile [[r, t], ...] (t: 0..len along the axis) laid from point o along direction d
+  const seg = (slot, partId, o, d, prof, sides = 10) => {
+    const t = new MB(512); t.mat = M.ANIMAL; t.lathe(prof, { seg: sides }); const m = t.build(), f = new Float32Array(m.vb), sb = new Int8Array(m.vb);
+    const ay = vnorm(d), hx = abs(ay[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ax = vnorm(vcross(hx, ay)), az = vcross(ax, ay), i0 = mb.nv;
+    mb.ea = slot * 60; mb.eb = partId;
+    const tr = (x, y, z) => [ax[0] * x + ay[0] * y + az[0] * z, ax[1] * x + ay[1] * y + az[1] * z, ax[2] * x + ay[2] * y + az[2] * z];
+    for (let i = 0; i < m.nv; i++) { const p = tr(f[i * 5], f[i * 5 + 1], f[i * 5 + 2]), q = i * 20, nn = tr(sb[q + 12], sb[q + 13], sb[q + 14]); mb.v(o[0] + p[0], o[1] + p[1], o[2] + p[2], nn[0], nn[1], nn[2]); }
+    for (let i = 0; i < m.ib.length; i += 3) mb.tri(i0 + m.ib[i], i0 + m.ib[i + 1], i0 + m.ib[i + 2]);
+  };
+  // ellipsoid-ish profile: radius r0 swelling to rm and closing, length L
+  const egg = (L, rm, k = 9, p = 0.6) => { const o = []; for (let j = 0; j <= k; j++) { const u = j / k; o.push([max(0, rm * pow(sin(PI * u), p)), L * u]); } return o; };
+  const taper = (L, r0, r1, cap = true) => (cap ? [[0.001, 0], [r0, 0], [r1, L], [0, L + r1 * 0.6]] : [[r0, 0], [r1, L]]);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU;
+    mb.fr = [R * cos(a), 0, R * sin(a), cos(-a), sin(-a), 1]; mb.ec = sp * 64 + n * 8 + i;
+    const [hx, hy, hz] = ANI[sp].hip;
+    if (sp === 0) {
+      seg(0, 0, [0, 1.28, -0.88], [0, 0, 1], egg(1.78, 0.36, 12, 0.55), 14);
+      for (const sx of [1, -1]) for (const fz of [1, -1]) {
+        const id = (fz > 0 ? 1 : 3) + (sx > 0 ? 0 : 1), o = [sx * hx, hy, fz * hz];
+        seg(0, id, o, [0, -1, 0], [[0.1, 0], [0.085, 0.35], [0.055, 0.6], [0.05, 0.95]], 8);
+        seg(1, id, [o[0], o[1] - 0.95, o[2]], [0, -1, 0], [[0.05, 0], [0.068, 0.12], [0.001, 0.12]], 8);
+      }
+      seg(0, 6, [0, 1.3, 0.55], [0, 1, 0.75], taper(0.85, 0.25, 0.14, false), 10);
+      seg(0, 6, [0, 1.84, 0.98], [0, -0.75, 1], egg(0.72, 0.135, 9, 0.35), 10);
+      seg(1, 6, [0, 1.72, 1.04], [0, 1, 0.8], taper(0.6, 0.05, 0.03), 6); // mane along the neck
+      for (const sx of [1, -1]) seg(0, 6, [sx * 0.05, 1.93, 1.02], [sx * 0.3, 1, -0.2], taper(0.12, 0.03, 0.005), 5);
+      if (rng() < 0.6) seg(2, 6, [0, 1.66, 1.37], [0, -0.75, 1], [[0.001, 0], [0.065, 0.02], [0.06, 0.12], [0, 0.15]], 6); // blaze
+      seg(1, 5, [0, 1.42, -0.88], [0, -0.7, -0.45], taper(0.8, 0.07, 0.03), 7);
+    } else if (sp === 1) {
+      seg(0, 0, [0, 0.36, -0.3], [0, 0.05, 1], egg(0.62, 0.12, 10, 0.6), 10);
+      seg(2, 0, [0, 0.32, -0.15], [0, 0.05, 1], egg(0.38, 0.085, 6, 0.6), 8); // pale belly
+      for (const sx of [1, -1]) for (const fz of [1, -1]) {
+        const id = (fz > 0 ? 1 : 3) + (sx > 0 ? 0 : 1), o = [sx * hx, hy, fz * hz];
+        seg(0, id, o, [0, -1, 0], [[0.032, 0], [0.024, 0.16]], 6); seg(1, id, [o[0], o[1] - 0.16, o[2]], [0, -1, 0], [[0.024, 0], [0.026, 0.13], [0.001, 0.14]], 6);
+      }
+      seg(0, 6, [0, 0.44, 0.24], [0, 0.1, 1], egg(0.2, 0.085, 7, 0.6), 9);
+      seg(0, 6, [0, 0.45, 0.38], [0, -0.15, 1], taper(0.13, 0.045, 0.012), 7); seg(1, 6, [0, 0.43, 0.5], [0, -0.15, 1], egg(0.03, 0.016, 4), 5); // snout, nose
+      for (const sx of [1, -1]) { seg(0, 6, [sx * 0.04, 0.51, 0.31], [sx * 0.25, 1, 0.05], taper(0.08, 0.028, 0.002), 5); seg(3, 6, [sx * 0.035, 0.47, 0.4], [0, 0, 1], egg(0.012, 0.012, 4), 5); }
+      seg(0, 5, [0, 0.38, -0.3], [0, -0.25, -1], [[0.03, 0], [0.065, 0.15], [0.07, 0.3]], 8); seg(2, 5, [0, 0.38 - 0.075, -0.6], [0, -0.25, -1], [[0.07, 0], [0.05, 0.1], [0.001, 0.16]], 8);
+    } else {
+      seg(0, 0, [0, 0.47, -0.5], [0, 0, 1], egg(1.0, 0.25, 11, 0.4), 12);
+      for (const sx of [1, -1]) for (const fz of [1, -1]) {
+        const id = (fz > 0 ? 1 : 3) + (sx > 0 ? 0 : 1), o = [sx * hx, hy, fz * hz];
+        seg(0, id, o, [0, -1, 0], [[0.065, 0], [0.05, 0.27]], 6); seg(1, id, [o[0], o[1] - 0.27, o[2]], [0, -1, 0], [[0.05, 0], [0.055, 0.04], [0.001, 0.05]], 6);
+      }
+      seg(0, 6, [0, 0.56, 0.4], [0, -0.15, 1], [[0.12, 0], [0.135, 0.12], [0.125, 0.3], [0.09, 0.37], [0, 0.4]], 10);
+      seg(1, 6, [0, 0.56, 0.75], [0, -0.1, 1], egg(0.05, 0.06, 4), 6); // nose
+      for (const sx of [1, -1]) { seg(1, 6, [sx * 0.08, 0.7, 0.5], [sx * 0.3, 1, -0.2], egg(0.05, 0.03, 4), 5); seg(3, 6, [sx * 0.11, 0.63, 0.6], [sx, 0.2, 0.3], egg(0.02, 0.018, 4), 5); }
+    }
   }
   mb.fr = null; mb.ec = 0; mb.ea = 0; mb.eb = 0;
   return mb.build();

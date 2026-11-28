@@ -1,6 +1,6 @@
 // shaders 2/4: instancing, GPU culling, materials (G-buffer) and shadow casters
 // material ids, shared by mesh generators and shaders
-const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, LEAF: 32 };
+const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, ANIMAL: 19, LEAF: 32 };
 // leaf atlas tiles (material = M.LEAF + tile): crowns, then vines (TRAIL fringe, VLEAF / VBLOSSOM carpets)
 const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9 };
 
@@ -78,44 +78,115 @@ fn seaWave(p: vec2f, fade: vec4f) -> vec3f {
   for (var k = 0; k < 4; k++) { let w = SEAW[k]; let ph = dot(w.xy, p) - w.w * t; let a = w.z * fade[k] * calm; o += vec3f(a * sin(ph), w.xy * (a * cos(ph))); }
   return o;
 }
-// bambine e bambini (aggiunta): limbs swing about shoulders and hips in each child's own frame, then the ring turns.
-// Mirrors meshKids()/KID_R in plants.js. mode 0 girotondo: side steps holding hands, every 14 s "tutti giu per terra"
-// (they sit down, then stand up); mode 1 rincorsa: running round a wider ring
+// bambine e bambini (aggiunta per Virginia Bay): limbs swing about shoulders and hips in each child's own frame, then
+// the group moves. Mirrors meshKids()/kidSpot in plants.js. Games: 0 girotondo (side steps holding hands; every 14 s
+// "tutti giu per terra": they sit down and stand up), 1 rincorsa (running round a wider ring), 2 palla (a ball thrown
+// across the ring), 3 corda (two turn a rope, the third jumps it)
 struct KP { p: vec3f, n: vec3f }
 fn rotX(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }
 fn rotZ(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c - p.y * s, p.x * s + p.y * c, p.z); }
+fn rotY2(p: vec2f, a: f32) -> vec2f { let c = cos(a); let s = sin(a); return vec2f(p.x * c - p.y * s, p.x * s + p.y * c); }
+fn kidR(mode: u32, N: f32) -> f32 { if (mode == 0u) { return .55 / sin(PI / N); } if (mode == 1u) { return 3.2; } return 2.2; }
+// centre and facing of child k (see kidSpot)
+fn kidSpot(mode: u32, N: f32, k: f32) -> vec3f {
+  if (mode == 3u) { if (k < .5) { return vec3f(-1.6, 0., PI / 2.); } if (k < 1.5) { return vec3f(1.6, 0., -PI / 2.); } return vec3f(0.); }
+  let a = k / N * 6.2831853; let R = kidR(mode, N);
+  return vec3f(R * cos(a), R * sin(a), select(atan2(-cos(a), -sin(a)), -a, mode == 1u));
+}
+// palla: the ball flies from child 2j to child 2j+2 every 1.3 s; position in the group's frame
+fn ballAt(T: f32, N: f32) -> vec3f {
+  let j = floor(T / 1.3); let u = T / 1.3 - j; let R = kidR(2u, N) - .32;
+  let a0 = (j * 2. % N) / N * 6.2831853; let a1 = ((j * 2. + 2.) % N) / N * 6.2831853;
+  let p = mix(R * vec2f(cos(a0), sin(a0)), R * vec2f(cos(a1), sin(a1)), u);
+  return vec3f(p.x, 1.05 + 1.3 * u * (1. - u) * 4. * .5, p.y);
+}
 fn kidPose(pos: vec3f, nrm: vec3f, ext: vec4f, sd: f32) -> KP {
-  let code = u32(ext.w * 255. + .5); let run = (code >> 7u) == 1u; let N = f32((code >> 4u) & 7u); let ki = f32(code & 7u);
+  let code = u32(ext.w * 255. + .5); let mode = code >> 6u; let N = f32((code >> 3u) & 7u); let ki = f32(code & 7u);
   let limb = u32(ext.z * 255. + .5);
-  let a = ki / N * 6.2831853; let R = select(.55 / sin(PI / N), 3.2, run);
-  let cc = R * vec2f(cos(a), sin(a)); let psi = select(atan2(-cos(a), -sin(a)), -a, run); let cs = cos(psi); let sn = sin(psi);
+  let T = view.cam.w * view.misc.w + sd * 50.;
+  if (limb == 5u) { return KP(pos + ballAt(T, N), nrm); }
+  let rope = T * 6.; // corda: rope angle, bottom at multiples of 2 pi
+  if (limb == 6u) {
+    let sg = 1. - sq(pos.x / 1.45); let c = cos(rope); let s = sin(rope);
+    return KP(vec3f(pos.x, .85 - .72 * sg * c + (pos.y - .85), .72 * sg * s + pos.z), nrm);
+  }
+  let sp = kidSpot(mode, N, ki); let cc = sp.xy; let cs = cos(sp.z); let sn = sin(sp.z);
   let d = pos.xz - cc;
   var kp = vec3f(d.x * cs - d.y * sn, pos.y, d.x * sn + d.y * cs); var kn = vec3f(nrm.x * cs - nrm.z * sn, nrm.y, nrm.x * sn + nrm.z * cs);
-  let T = view.cam.w * view.misc.w + sd * 50.;
   // girotondo clock: turning for 10.5 s of every 14, then down and up again
-  let cyc = floor(T / 14.); let f = T - cyc * 14.; let te = select(cyc * 10.5 + min(f, 10.5), T, run);
-  let down = select(ss(10.5, 11.2, f) * (1. - ss(12.8, 13.7, f)), 0., run);
-  let ph = te * select(5.5, 10.5, run) + ki * 1.9 + sd * 30.;
+  let cyc = floor(T / 14.); let f = T - cyc * 14.; let te = select(T, cyc * 10.5 + min(f, 10.5), mode == 0u);
+  let down = select(0., ss(10.5, 11.2, f) * (1. - ss(12.8, 13.7, f)), mode == 0u);
+  let ph = te * select(5.5, 10.5, mode == 1u) + ki * 1.9 + sd * 30.;
+  // palla: arms reach out as the ball comes near; corda: the jumper hops as the rope passes under
+  let bp = ballAt(T, N); let near = select(0., 1. - ss(.6, 1.6, length(bp.xz - cc)), mode == 2u);
+  let hop = select(0., ss(.55, 1., cos(rope)) * .3, mode == 3u && ki > 1.5);
   if (limb > 0u) {
     let arm = limb < 3u; let sx = select(-1., 1., (limb & 1u) == 1u); let pv = vec3f(sx * select(.075, .165, arm), select(.64, .98, arm), 0.);
-    var ang = 0.; var r = kp - pv; var rn = kn;
-    if (run) {
-      ang = select(.75, -.85, arm) * sx * sin(ph); r = rotX(r, ang); rn = rotX(rn, ang);
+    var r = kp - pv; var rn = kn;
+    if (mode == 1u) {
+      let ang = select(.75, -.85, arm) * sx * sin(ph); r = rotX(r, ang); rn = rotX(rn, ang);
       if (arm) { r = rotZ(r, sx * .18); rn = rotZ(rn, sx * .18); }
-    } else if (arm) {
+    } else if (mode == 0u && arm) {
       let up = sx * (1.12 - .5 * down); r = rotX(rotZ(r, up), -.25 - .6 * down); rn = rotX(rotZ(rn, up), -.25 - .6 * down);
-    } else {
+    } else if (mode == 0u) {
       let st = sx * .16 * sin(ph) * (1. - down); r = rotZ(r, st); rn = rotZ(rn, st);
       r = rotX(r, -1.45 * down); rn = rotX(rn, -1.45 * down);
+    } else if (mode == 2u && arm) {
+      let up = -.35 - 1.5 * near; r = rotX(rotZ(r, sx * .15), up); rn = rotX(rotZ(rn, sx * .15), up);
+    } else if (mode == 3u && arm && ki < 1.5) {
+      // turners: the hand nearer the rope circles with it
+      let inner = select(sx > 0., sx < 0., ki < .5); let w = select(.08 * sin(ph * .3), .3, inner);
+      let up = -.9 + w * sin(rope); r = rotX(r, up); rn = rotX(rn, up);
+    } else if (mode == 3u && arm) {
+      let up = sx * (.5 + .6 * hop); r = rotZ(r, up); rn = rotZ(rn, up);
+    } else if (mode == 3u && ki > 1.5) {
+      let bend = -.5 * hop; r = rotX(r, bend); rn = rotX(rn, bend);
     }
     kp = pv + r; kn = rn;
   }
-  // running: lean in and bounce; girotondo: a little bob, then sit down
-  if (run) { kp = rotX(kp, .14); kn = rotX(kn, .14); kp.y += abs(sin(ph)) * .07; } else { kp.y += abs(sin(ph)) * .025 * (1. - down) - .56 * down; }
+  if (mode == 1u) { kp = rotX(kp, .14); kn = rotX(kn, .14); kp.y += abs(sin(ph)) * .07; }
+  else if (mode == 0u) { kp.y += abs(sin(ph)) * .025 * (1. - down) - .56 * down; }
+  else if (mode == 2u) { kp.y += .03 * near * abs(sin(T * 9.)); }
+  else { kp.y += hop + select(0., .015 * abs(sin(rope)), ki < 1.5); }
   var o = vec2f(kp.x * cs + kp.z * sn, -kp.x * sn + kp.z * cs) + cc; var on = vec2f(kn.x * cs + kn.z * sn, -kn.x * sn + kn.z * cs);
-  // the ring turns: running at ~3 m/s, the girotondo at a walk
-  let th = te * select(.75, 3. / R, run); let c = cos(th); let s = sin(th);
-  o = vec2f(o.x * c - o.y * s, o.x * s + o.y * c); on = vec2f(on.x * c - on.y * s, on.x * s + on.y * c);
+  // girotondo and rincorsa rings turn: running at ~3 m/s, the girotondo at a walk
+  if (mode < 2u) { let th = te * select(.75, 3. / kidR(1u, N), mode == 1u); o = rotY2(o, th); on = rotY2(on, th); }
+  return KP(vec3f(o.x, kp.y, o.y), vec3f(on.x, kn.y, on.y));
+}
+// animali (aggiunta per Virginia Bay): walk round a ring (meshAnimals in plants.js); diagonal legs swing together, the
+// tail sways, the head nods. Per species: ring radius, speed m/s, stride m, leg swing, hip pivot (x, y, z)
+const ANR = array<vec4f, 3>(vec4f(9., 1.5, 1.7, .42), vec4f(5., 2., .62, .6), vec4f(2.6, .55, .34, .5));
+const ANH = array<vec3f, 3>(vec3f(.17, 1.12, .62), vec3f(.065, .3, .2), vec3f(.13, .32, .3));
+fn aniPose(pos: vec3f, nrm: vec3f, ext: vec4f, sd: f32) -> KP {
+  let code = u32(ext.w * 255. + .5); let spc = min(code >> 6u, 2u); let N = f32((code >> 3u) & 7u); let ki = f32(code & 7u);
+  let part = u32(ext.z * 255. + .5); let A = ANR[spc]; let H = ANH[spc];
+  let a = ki / N * 6.2831853; let cc = A.x * vec2f(cos(a), sin(a)); let cs = cos(-a); let sn = sin(-a);
+  let d = pos.xz - cc;
+  var kp = vec3f(d.x * cs - d.y * sn, pos.y, d.x * sn + d.y * cs); var kn = vec3f(nrm.x * cs - nrm.z * sn, nrm.y, nrm.x * sn + nrm.z * cs);
+  let T = view.cam.w * view.misc.w + sd * 40.;
+  // capybaras stop to graze now and then; the others keep walking
+  let gc = T / 23.; let gf = fract(gc); let graze = select(0., ss(.58, .64, gf) * (1. - ss(.9, .96, gf)), spc == 2u);
+  // walking clock: capybaras stand still while they graze (f .6 - .94 of each 23 s)
+  let tw = select(T, 23. * (floor(gc) * .66 + min(gf, .6) + max(gf - .94, 0.)), spc == 2u);
+  let gait = tw * A.y / A.z * 6.2831853 + ki * 2.1;
+  let ph = gait;
+  if (part >= 1u && part <= 4u) {
+    let sx = select(-1., 1., (part & 1u) == 1u); let fz = select(-1., 1., part < 3u);
+    let pv = vec3f(sx * H.x, H.y, fz * H.z); let diag = select(0., 3.14159, (part == 2u) || (part == 3u));
+    let ang = A.w * sin(ph + diag) * (1. - graze); kp = pv + rotX(kp - pv, ang); kn = rotX(kn, ang);
+  } else if (part == 5u) {
+    let pv = vec3f(0., H.y + select(.3, select(.08, .1, spc == 2u), spc > 0u), -H.z - select(.26, .1, spc > 0u));
+    let w = select(.12, .35, spc == 1u) * sin(T * select(2.5, 5., spc == 1u) + ki); let r = kp - pv;
+    kp = pv + vec3f(r.x * cos(w) + r.z * sin(w), r.y, -r.x * sin(w) + r.z * cos(w)); kn = vec3f(kn.x * cos(w) + kn.z * sin(w), kn.y, -kn.x * sin(w) + kn.z * cos(w));
+  } else if (part == 6u) {
+    let pv = vec3f(0., H.y + select(.26, select(.1, .2, spc == 2u), spc > 0u), H.z);
+    let nod = .05 * sin(ph * 2.) + .5 * graze; kp = pv + rotX(kp - pv, nod); kn = rotX(kn, nod);
+  }
+  kp.y += abs(sin(ph)) * select(.03, .02, spc > 0u) * (1. - graze);
+  var o = vec2f(kp.x * cs + kp.z * sn, -kp.x * sn + kp.z * cs) + cc; var on = vec2f(kn.x * cs + kn.z * sn, -kn.x * sn + kn.z * cs);
+  // walking round the ring: it turns at speed / radius (capybaras pause while grazing: an eased clock)
+  let th = tw * A.y / A.x;
+  o = rotY2(o, th); on = rotY2(on, th);
   return KP(vec3f(o.x, kp.y, o.y), vec3f(on.x, kn.y, on.y));
 }
 fn transform(v: VI) -> VO {
@@ -124,6 +195,7 @@ fn transform(v: VI) -> VO {
   let s = vec3f(it.p.w, it.p.w * it.sy, it.p.w);
   var vp = v.pos; var vn = v.nrm.xyz;
   if (mat == 18u) { let k = kidPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
+  if (mat == 19u) { let k = aniPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
   let lp = vp * s;
   var q = it.q; var org = it.p.xyz;
   if (mat == 0u && v.ext.w > .99) {
@@ -332,6 +404,7 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
 const KSKIN = array<vec3f, 4>(vec3f(.86, .6, .46), vec3f(.7, .44, .3), vec3f(.42, .23, .13), vec3f(.22, .11, .06));
 const KHAIR = array<vec3f, 5>(vec3f(.05, .035, .025), vec3f(.16, .08, .035), vec3f(.55, .38, .16), vec3f(.32, .11, .04), vec3f(.025, .02, .018));
 const KCLOTH = array<vec3f, 8>(vec3f(.75, .05, .04), vec3f(.85, .62, .04), vec3f(.1, .35, .78), vec3f(.12, .5, .1), vec3f(.85, .25, .45), vec3f(.9, .3, .03), vec3f(.35, .12, .65), vec3f(.8, .8, .76));
+const HORSE = array<vec3f, 4>(vec3f(.3, .14, .05), vec3f(.07, .045, .03), vec3f(.75, .72, .66), vec3f(.45, .2, .07));
 const KPANTS = array<vec3f, 4>(vec3f(.06, .12, .28), vec3f(.025, .04, .1), vec3f(.4, .33, .2), vec3f(.15, .15, .17));
 const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(.42, .3, .66), vec3f(.26, .32, .66), vec3f(.7, .68, .62), vec3f(.6, .12, .34), vec3f(.52, .4, .72), vec3f(.84, .5, .58));
 @fragment fn fs(i: VO) -> GO {
@@ -446,14 +519,28 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
   } else if (mat == 8u) { o.alb = vec3f(.84, .86, .88); o.metal = 1.; o.rough = .2; }
   else if (mat == 18u) {
     // bambini: colours picked per child (group seed in tint.a, child in uv.z); slot in uv.x
-    let slot = u32(i.uv.x * 255. + .5) / 40u; let kid = floor(i.uv.z * 255. + .5); let r = h21(vec2f(kid * 3.7 + 1., i.tint.a * 255. + 11.));
+    let slot = u32(i.uv.x * 255. + .5) / 30u; let kid = floor(i.uv.z * 255. + .5); let r = h21(vec2f(kid * 3.7 + 1., floor(i.tint.a * 255. + .5) + 11.));
     let pick = u32(r * 1024.); let A = tri(tNoiseA, p, dx, dy, w, 6.);
     if (slot == 0u) { o.alb = KSKIN[pick & 3u]; o.rough = .55; }
     else if (slot == 1u) { o.alb = KHAIR[(pick >> 2u) % 5u] * (.85 + .3 * A.r); o.rough = .45; }
     else if (slot == 2u) { o.alb = KCLOTH[(pick >> 5u) & 7u] * (.9 + .15 * A.r); o.rough = .85; }
     else if (slot == 3u) { o.alb = KPANTS[(pick >> 8u) & 3u] * (.9 + .15 * A.r); o.rough = .8; }
     else if (slot == 5u) { o.alb = KCLOTH[((pick >> 5u) + 3u) & 7u] * (.9 + .15 * A.r); o.rough = .8; }
+    else if (slot == 6u) { o.alb = KCLOTH[u32(i.tint.a * 255. + .5) % 6u] * 1.1; o.rough = .35; } // the ball
+    else if (slot == 7u) { o.alb = vec3f(.85, .2, .3); o.rough = .7; } // the rope
     else { o.alb = select(vec3f(.06, .05, .05), vec3f(.78, .78, .76), (pick & 64u) != 0u); o.rough = .5; }
+  }
+  else if (mat == 19u) {
+    // animali: species from uv.z (ext.w); coat per animal; slot in uv.x
+    let code = u32(i.uv.z * 255. + .5); let spc = code >> 6u; let slot = u32(i.uv.x * 255. + .5) / 60u;
+    let r = h21(vec2f(f32(code & 7u) * 5.3 + 2., floor(i.tint.a * 255. + .5) + 7.)); let pick = u32(r * 1024.); let A = tri(tNoiseA, p, dx, dy, w, 4.);
+    var coat = HORSE[pick & 3u]; var dark = vec3f(.03, .025, .02); var light = vec3f(.8, .78, .74);
+    if (spc == 1u) { coat = vec3f(.62, .2, .04); light = vec3f(.85, .82, .78); }
+    else if (spc == 2u) { coat = vec3f(.26, .14, .07) * (.9 + .2 * r); dark = vec3f(.06, .04, .03); }
+    if (slot == 0u) { o.alb = coat * (.95 + .1 * A.r); o.rough = .75; }
+    else if (slot == 1u) { o.alb = dark; o.rough = .6; }
+    else if (slot == 2u) { o.alb = light; o.rough = .8; }
+    else { o.alb = vec3f(.01); o.rough = .15; }
   }
   else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .22; o.rough = .9; o.trans = .2; } // cypress core, planter soil
   else if (mat == 12u) {
