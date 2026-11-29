@@ -620,7 +620,7 @@ document.addEventListener('pointerlockchange', () => { if (!mob) ui(!document.po
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.atlantis = 2 - i; } catch {} location.href = location.href.replace(/[?&]lv=\d/, ''); }; });
 
 // draw the first frames and wait for the GPU (pipelines compile on first use) before revealing
-lookAt(...POSES[4]); // the scene opens on viewpoint 5: the inner island, domes and crystal against the sun
+lookAt(...POSES[6]); // Virginia Bay opens on viewpoint 7, the girotondo, so the children are the first thing seen
 await say('Faccio entrare la luce…', 1);
 render(); await Q.onSubmittedWorkDone();
 setTimeout(() => { keep('atlantisLoad', ''); keep('atlantisLost', ''); }, 15e3); // the load counts as survived after 15 s
