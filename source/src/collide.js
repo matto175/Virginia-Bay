@@ -8,8 +8,8 @@ const COL = new Float64Array(3); // last query: floor, ceiling, 1 where the floo
 let landY = null; // set by main.js once the world is built
 const TWX = new Float64Array(6), TWZ = new Float64Array(6); for (let k = 0; k < 6; k++) { TWX[k] = TOWER_R * cos(TOWERS[k]); TWZ[k] = TOWER_R * sin(TOWERS[k]); }
 const WQA0 = 205 * DEG, WQA1 = 290 * DEG; // sector of the west quay's steps, seen from its centre
-// great crystal: height over distance from its axis (profile in world.js, 0.7 m margin)
-const crystalY = (d) => { const q = max(d - 0.7, 0); return 44.4 + (q < 3.5 ? 95.5 + (3.5 - q) / 3.5 * 5.5 : q < 7.25 ? 84 + (7.25 - q) / 3.75 * 11.5 : (8.5 - q) / 1.25 * 84); };
+// great Christmas tree: height over distance from its axis (treeR in xmas.js), open below its lowest boughs
+const treeY = (d) => TREE.y + 5 + (TREE.H - 1) * (1 - pow(clamp((d - 1.2) / TREE.R, 0, 1), 1 / 0.9));
 // tower of height h on its stepped island (meshTowerTrim)
 const towerY = (d, h) => { const q = max(d - 0.6, 0); return q < 2.75 ? 12.6 + h - 9 * q / 2.75 : q < 3.3 ? 12.6 + (3.3 - q) / 0.55 * (h - 9) : d < 4.3 ? 12.8 : d < 5.2 ? 12.2 : d < 7.6 ? 11.3 : d < 9.3 ? 9.3 : 7.7; };
 // solid buildings, from `hard` in city.js (main.js passes them as flat arrays)
@@ -51,8 +51,7 @@ function surfaceAt(x, z, y0) {
   if (r < ro + 0.66) {
     let f = LAND;
     if (r < 92 && r > 56.5 && lat < STAIR.hw + 0.6) f = stairY(r) + (lat > STAIR.hw ? 0.95 : 0); // stairway and its cheek walls
-    else if (r < 9.2) f = crystalY(r);
-    else if (r < 15.5) f = r < 9.6 ? 45.4 : 44.6; // drum under the lotus
+    else if (r < 18.6) f = treeY(r);
     else if (r < 21) f = 42.2;
     else if (r < 43.5) { f = 39.95 - CLEAR + CLEAR_W; COL[2] = 1; } // ring pool
     else if (r < 58) f = 40; // plaza and ledges (kerbs below the clearance)

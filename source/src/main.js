@@ -74,11 +74,9 @@ const waterBG = [0, 1, 2, 3, 4].map((m) => blitBG(mipView(tWater, m)));
 // main, mirror and shadow views each have a uniform block (struct View in sh_base.js)
 const NU = 216, V_MAIN = 0, V_MIR = 1, V_SH = 2;
 const UB = [0, 1, 2].map(() => new Float32Array(NU)), ubo = UB.map(() => device.createBuffer({ size: NU * 4, usage: BU.UNIFORM | BU.COPY_DST }));
-const O_SM = 48, O_CAM = 112, O_RES = 116, O_JIT = 120, O_SUN = 124, O_SUNC = 128, O_RIGHT = 132, O_UP = 136, O_FWD = 140, O_PL = 144, O_PULSE = 168, O_MISC = 172, O_LODC = 176, O_LODB = 180;
-const TANH = tan(30 * DEG), NEAR = 0.3, EXPO = 0.8;
-// sun at the ground: atmospheric transmittance x 1.35 (keeps sunlit paving warm rather than grey)
-const AT = atmo(), SUNC = AT.Ts.map((t) => t * E0 * 1.35);
-if (AUTO) console.log('sun at ground ' + SUNC.map((v) => v.toFixed(2)) + ' · psi ' + AT.PSI.map((v) => v.toFixed(4)));
+const O_SM = 48, O_CAM = 112, O_RES = 116, O_JIT = 120, O_SUN = 124, O_SUNC = 128, O_RIGHT = 132, O_UP = 136, O_FWD = 140, O_PL = 144, O_PULSE = 168, O_MISC = 172, O_LODC = 176, O_LODB = 180, O_SANTA = 184;
+const TANH = tan(30 * DEG), NEAR = 0.3, EXPO = 1.15;
+const SUNC = [0.95, 1.25, 1.95]; // moonlight at the ground
 for (const U of UB) { U.set(SUN, O_SUN); U.set(SUNC, O_SUNC); U[O_SUNC + 3] = EXPO; U[O_MISC + 2] = 1; U[O_LODC + 3] = 1; }
 // camera matrices and frustum planes for a view at (cx, cy, cz), yaw / pitch
 function setCam(U, cx, cy, cz, yaw, pitch, W, H, jx, jy) {
@@ -120,15 +118,12 @@ function shadowMat(at, cx, cy, cz, R, d0, d1, size, cull) {
 
 // sky table and environment light (baked once)
 await say('Accendo il cielo…', 0.1);
-const tSky = tex(256, 128, HDR, RT), tEnvRaw = tex(256, 256, HDR, RT, { layers: 6, mips: 9 }), tEnv = tex(256, 256, HDR, RT, { layers: 6, mips: 6 }), tIrr = tex(16, 16, HDR, RT, { layers: 6 });
+const tSky = tex(1, 1, HDR, RT), tEnvRaw = tex(256, 256, HDR, RT, { layers: 6, mips: 9 }), tEnv = tex(256, 256, HDR, RT, { layers: 6, mips: 6 }), tIrr = tex(16, 16, HDR, RT, { layers: 6 });
 const cubeView = (t, o = {}) => t.createView({ dimension: 'cube', ...o });
 {
-  const ms = mod(W_SKYLUT(AT), 'skylut');
-  let e = device.createCommandEncoder();
+  let e = device.createCommandEncoder(), r;
   const flush = async (m) => { Q.submit([e.finish()]); await ck(m); e = device.createCommandEncoder(); };
-  let r = e.beginRenderPass({ colorAttachments: [colorAtt(tSky.createView(), true)] });
-  r.setPipeline(device.createRenderPipeline({ layout: 'auto', vertex: { module: ms, entryPoint: 'vs' }, fragment: { module: ms, entryPoint: 'fs', targets: [{ format: HDR }] } })); r.draw(3); r.end();
-  Q.writeBuffer(ubo[V_MAIN], 0, UB[V_MAIN]); await flush('sky table');
+  Q.writeBuffer(ubo[V_MAIN], 0, UB[V_MAIN]);
   const lEnv = layout('ussttk', VF), me = mod(W_ENV, 'env');
   const pEnv = device.createRenderPipeline({ layout: plOf(lEnv), vertex: { module: me, entryPoint: 'vs' }, fragment: { module: me, entryPoint: 'fs', targets: [{ format: HDR }] } });
   const face = (t, f, m) => t.createView({ dimension: '2d', baseArrayLayer: f, arrayLayerCount: 1, baseMipLevel: m, mipLevelCount: 1 });
@@ -283,6 +278,11 @@ const pFit = device.createRenderPipeline({ layout: plOf(lBlit), vertex: { module
 const tWhite = tex(1, 1, 'rg16float', RT | TU.COPY_DST), tDummyD = tex(1, 1, DEPTH, RT), tDummyC = tex(1, 1, HDR, RT);
 Q.writeTexture({ texture: tWhite }, new Uint16Array([0x3c00, 0x3c00]), {}, [1, 1]);
 
+// snow and the sleigh's golden dust, over the finished picture
+const lSnow = layout('udtr'), mSnow = mod(W_SNOW, 'snow'), bSparks = buf(sparkData, BU.STORAGE);
+const flakePipe = (n) => device.createRenderPipeline({ layout: plOf(lSnow), vertex: { module: mSnow, entryPoint: 'vs' + n }, fragment: { module: mSnow, entryPoint: 'fs' + n, targets: [{ format: FMT, blend: PREMUL }] } });
+const pSnow = flakePipe('Snow'), pSpark = flakePipe('Spark'); let bgSnow;
+
 // timing (GPU timestamp queries, one pair per stage)
 const PASSES = ['waves', 'cull', 'shadow', 'mirror', 'gbuffer', 'ao', 'light', 'transp', 'taa', 'bloom', 'post'], NP = PASSES.length;
 const gpuMs = new Float64Array(NP + 1); // per stage, then the whole frame
@@ -363,6 +363,7 @@ function resize() {
   for (let i = NB - 1; i > 0; i--) { bloomPass.push({ colorAttachments: [colorAtt(bl[i - 1].createView(), false)], timestampWrites: i === 1 ? tsE(9) : undefined }); for (const k of [0, 1]) bloomBG[k].push(blitBG(bl[i].createView())); }
   passPost = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }], timestampWrites: tsBE(10) };
   bgPost = [0, 1].map((i) => group(lPost, [ubo[V_MAIN], sLin, hist[i], bl[0]]));
+  bgSnow = group(lSnow, [ubo[V_MAIN], g[3], tTop, bSparks]);
   cpA = { texture: tA }; cpB = { texture: tB }; cpD = { texture: g[3] }; cpDc = { texture: tDc }; cpSize = [W, H];
   // start a new size from the old picture: with no history every resolution change would flash
   if (old) {
@@ -375,8 +376,8 @@ function resize() {
 
 // camera state
 // per-frame numbers in one preallocated array: the frame loop allocates nothing
-const F = new Float64Array(16), P6 = new Float64Array(6);
-const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, FLT = 9, LAST = 10, HUDT = 11, SPL = 12, RESET = 13, FRAME = 14, DT = 15;
+const F = new Float64Array(18), P6 = new Float64Array(6);
+const CX = 0, CY = 1, CZ = 2, YAW = 3, PIT = 4, VX = 5, VY = 6, VZ = 7, TIME = 8, FLT = 9, LAST = 10, HUDT = 11, SPL = 12, RESET = 13, FRAME = 14, DT = 15, SPK = 16, SLT = 17;
 function aim() {
   const dx = P6[3] - P6[0], dy = P6[4] - P6[1], dz = P6[5] - P6[2];
   F[CX] = P6[0]; F[CY] = P6[1]; F[CZ] = P6[2]; F[YAW] = atan2(dx, -dz); F[PIT] = atan2(dy, sqrt(dx * dx + dz * dz));
@@ -416,6 +417,8 @@ function render() {
   let mir = MIRROR ? 1 - sstep(170, 235, cy) : 0;
   for (let k = 0; k < 5; k++) { const o = O_PL + k * 4; if (U[o + 1] * WATER + U[o + 3] < -445) mir = 0; }
   U[O_PULSE + 3] = mir;
+  // Father Christmas moves on the scene's clock
+  if (!santaGone()) F[SPK] = t + 5; moveSanta(clamp(t - F[SLT], 0, 0.1), t); F[SLT] = t;
   if (CASC) {
     // cascade: a 92 m box around the point 36 m ahead of the camera
     shadowMat(O_SM, cx + U[O_FWD] * 36, cy + U[O_FWD + 1] * 36, cz + U[O_FWD + 2] * 36, 46, -420, 700, CASC, true);
@@ -497,7 +500,8 @@ function render() {
   r = e.beginRenderPass(passTAA[par]); r.setPipeline(pTAA); r.setBindGroup(0, bgTAA[par]); r.draw(3); r.end();
   for (let i = 0; i < bloomPass.length; i++) { r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[par][i]); r.draw(3); r.end(); }
   passPost.colorAttachments[0].view = ctx.getCurrentTexture().createView();
-  r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost[par]); r.draw(3); r.end();
+  r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost[par]); r.draw(3);
+  r.setBindGroup(0, bgSnow); r.setPipeline(pSnow); r.draw(6, NSNOW); if (F[SPK] > t) { r.setPipeline(pSpark); r.draw(6, SPARKS); } r.end();
   if (slot) { e.resolveQuerySet(qs, 0, NP * 2, qResolve, 0); e.copyBufferToBuffer(qResolve, 0, slot.b, 0, NP * 16); }
   submitList[0] = e.finish(); Q.submit(submitList);
   if (slot) { slot.busy = true; slot.b.mapAsync(GPUMapMode.READ).then(slot.done); }
@@ -581,7 +585,8 @@ const key = (e, v) => {
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; tsOn = hud && hasTS; info.textContent = ''; }
       else if (e.code === 'KeyC') solid = !solid;
-      else if (e.code >= 'Digit1' && e.code <= 'Digit8') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
+      else if (e.code === 'KeyB') call();
+      else if (e.code >= 'Digit1' && e.code <= 'Digit9') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
     }
   }
 };
@@ -591,6 +596,15 @@ const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; 
 addEventListener('blur', release);
 const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });
+// Father Christmas: the button (touch) or B; he answers when he passes. Speech only with a voice installed on this device
+const bell = $('x'), note = $('n'); let noteT = 0;
+const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
+function call() { if (!callSanta()) { tell('Babbo Natale è già in volo: guarda il cielo!', 3); return; } tell('Senti i campanelli? Guarda il cielo davanti a te…', 5); sleighSong(); }
+function greet() {
+  tell('Oh oh oh! Buon Natale, Virginia!', 7);
+  try { const v = !musicOff() && speechSynthesis.getVoices().find((v) => v.localService && /^it/i.test(v.lang)); if (v) { const s = new SpeechSynthesisUtterance('Oh, oh, oh! Buon Natale!'); s.voice = v; s.lang = v.lang; s.pitch = 0.5; s.rate = 0.85; speechSynthesis.speak(s); } } catch {}
+}
+bell.onclick = () => { bell.blur(); call(); };
 // touch: hold to fly forward, slide to steer, second finger fast. Portrait phones show the page rotated
 // (template.html), so the touch axes turn too.
 const rot = matchMedia('(orientation:portrait) and (pointer:coarse)');

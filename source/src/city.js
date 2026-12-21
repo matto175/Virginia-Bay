@@ -1,18 +1,21 @@
 // populating the world: domes, halls, villas, trees, flowers, vines, rocks, craft
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
+// first instance of each of Father Christmas's parts: 9 reindeer then the sleigh, presents, parachutes
+const SANTA = { deer: 0, gift: 0, chute: 0 };
 function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
-  const rngA = RNG(20261), rngB = RNG(90210); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
+  const rngA = RNG(20261), rngB = RNG(90210), rngC = RNG(2512), rrC = (a, b) => a + (b - a) * rngC(); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
   // plant types
   // leaf tints are square roots (the shader squares them); alpha seeds the flower colour
-  const TINT = { olive: [0.55, 0.59, 0.47], plane: [0.38, 0.49, 0.28], pine: [0.32, 0.42, 0.27], bloom: [0.4, 0.49, 0.3], cypress: [0.26, 0.34, 0.22], shrub: [0.36, 0.47, 0.28] };
+  const TINT = { olive: [0.44, 0.5, 0.45], plane: [0.3, 0.38, 0.29], pine: [0.24, 0.36, 0.27], bloom: [0.32, 0.39, 0.31], cypress: [0.2, 0.36, 0.24], shrub: [0.27, 0.4, 0.28] };
   // no two crowns the same green
   const tintOf = (k, seed) => { const c = TINT[k], v = 0.78 + 0.34 * rng(), w = rng(); return rgb(c[0] * v * (0.92 + 0.22 * w), c[1] * v * (0.94 + 0.1 * rng()), c[2] * v * (1.12 - 0.25 * w), (seed & 255) / 255); };
   // trees: two variants per kind, four LODs. CROWN: each variant's crown reach at scale 1, the planting spacing. Fixed,
   // not measured: re-measuring would move every tree; a new kind needs its own entry.
   const CROWN = { olive: [5.091632558262888, 6.610734612997041], plane: [6.196414964566972, 7.050782126253885], pine: [6.66909194238408, 6.577589764967548], bloom: [4.719842778853082, 5.045086544746204], cypress: [1.3475943214130373, 1.3544764400252955] };
-  const trees = {}, crowns = {};
+  const trees = {}, crowns = {}; let lit = false; // lit: the next trees are firs with lights and a star
+  const tFirLights = type([meshFirLights()], K.SOLID, 1e9, 1e9, 520, 0, NO_SHADOW);
   // Low: one level coarser, a fifth level from 250 m, forest thinning to a fifth beyond 750 m. Medium: the fifth level
   // replaces the fourth beyond 330 m. Distances in LODK units.
   const low = LV > 1, TL = QL([0, 1, 2, 3], [0, 1, 2, 4], [1, 2, 3, 4]);
@@ -32,7 +35,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
     if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap)) { nCut++; return false; }
-    put(ty, x, y, z, sc, q, tint, sy); nTree++; return true;
+    put(ty, x, y, z, sc, q, tint, sy); nTree++; if (lit) put(tFirLights, x, y, z, sc, q, 0xffffffff, sy); return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
   const shrubs = shrubDef.map((d, i) => type([meshShrub(11 + i, d[0], d[1], d[2], d[3], d[4] * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], ceil(d[3] / 3), d[4] * 1.7 * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], 4, d[4] * 3.1 * LEAFK, d[5])], K.LEAF, 120, 290, 1400, 420));
@@ -48,7 +51,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const occ = [], free = (x, z, r) => { for (const o of occ) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < (r + o[2]) ** 2) return false; return true; };
 
   // civic ring: domes, halls, plazas
-  const domes = [15, 18.5, 22].map((R) => { const a = meshDome(R, 0), b = meshDome(R, 1); return { R, solid: type([a.solid, b.solid], K.SOLID, 260, 1e9, 1e9), glass: type([a.glass, b.glass], K.GLASS, 260, 1e9, 1e9, 0, NO_NEAR) }; });
+  const domes = [15, 18.5, 22].map((R) => { const a = meshDome(R, 0), b = meshDome(R, 1); return { R, solid: type([a.solid, b.solid], K.SOLID, 260, 1e9, 1e9), glass: type([a.glass, b.glass], K.GLASS, 260, 1e9, 1e9, 0, NO_NEAR), lights: type([meshDomeLights(R)], K.SOLID, 1e9, 1e9, 900, 0, NO_SHADOW) }; });
   const hm = new MB(1 << 16), hallAnchors = [];
   for (let k = 0; k < 6; k++) {
     const A = TOWERS[k];
@@ -58,7 +61,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       while (edgeDist(r * cos(a), r * sin(a)) < d.R + 9.5 && tries++ < 40) { if (tries % 4 === 0 && d.R > 15) d = domes[domes.indexOf(d) - 1]; else { r -= 2.5; a += sd * 0.6 * DEG; } }
       if (AUTO && edgeDist(r * cos(a), r * sin(a)) < d.R + 5) console.log(`dome ${k}/${sd} overhangs its quay`);
       const x = r * cos(a), z = r * sin(a);
-      put(d.solid, x, LAND, z, 1, qYaw(rng() * 6)); put(d.glass, x, LAND, z); occ.push([x, z, d.R + 5.5]); hard.domes.push(x, z, d.R); paint(x, z, d.R + 9, 0, 255, 2);
+      put(d.solid, x, LAND, z, 1, qYaw(rng() * 6)); put(d.lights, x, LAND, z); put(d.glass, x, LAND, z); occ.push([x, z, d.R + 5.5]); hard.domes.push(x, z, d.R); paint(x, z, d.R + 9, 0, 255, 2);
       // a garden under the glass
       for (let i = 0; i < 9; i++) { const b = rng() * TAU, q = i ? rr(3, d.R - 6) : 0; tree(i ? ['olive', 'bloom', 'olive'][i % 3] : 'plane', x + q * cos(b), LAND + 0.9, z + q * sin(b), (i ? 0.95 : 1) * d.R / 18); }
       for (let i = 0; i < 26; i++) { const b = rng() * TAU, q = rr(1, d.R - 2.5); shrub((rng() * 5) | 0, x + q * cos(b), LAND + 0.9, z + q * sin(b)); }
@@ -82,12 +85,12 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // garden quarter: villas
   const NV = 14, villas = [];
   // Low: one level coarser (far level: windows laid on plain walls, see `bay`)
-  for (let v = 0; v < NV; v++) { const a = meshVilla(v + 1, low ? 1 : 0), b = meshVilla(v + 1, low ? 2 : 1); villas.push({ ty: type([a.mesh, b.mesh], K.SOLID, 330, 1e9, 3000), anchors: a.anchors }); hard.shapes.push(...a.shape); }
+  for (let v = 0; v < NV; v++) { const a = meshVilla(v + 1, low ? 1 : 0), b = meshVilla(v + 1, low ? 2 : 1); villas.push({ ty: type([a.mesh, b.mesh], K.SOLID, 330, 1e9, 3000), anchors: a.anchors, lights: type([meshEaves(a.shape)], K.SOLID, 1e9, 1e9, 700, 0, NO_SHADOW) }); hard.shapes.push(...a.shape); }
   const PLASTER = [[0.92, 0.85, 0.72], [0.9, 0.86, 0.78], [0.84, 0.84, 0.82], [0.72, 0.86, 0.84], [0.93, 0.74, 0.7], [0.93, 0.9, 0.84], [0.9, 0.8, 0.62]];
   let nVilla = 0;
   const villa = (x, y, z, yaw) => {
     const vi = (rng() * NV) | 0, v = villas[vi], s = rr(0.92, 1.1), c = PLASTER[(rng() * PLASTER.length) | 0], co = cos(yaw), si = sin(yaw);
-    put(v.ty, x, y, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); occ.push([x, z, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
+    put(v.ty, x, y, z, s, qYaw(yaw), rgb(c[0], c[1], c[2])); put(v.lights, x, y, z, s, qYaw(yaw)); occ.push([x, z, 8.2 * s]); nVilla++; hard.villas.push(x, y, z, co, si, s, vi);
     if (hypot(x, z) < 420) { paint(x, z, 9.5, 2, 200, 2.5); paint(x, z, 7, 1, 230, 2); }
     for (const a of v.anchors) {
       const X = x + (a[0] * co + a[2] * si) * s, Z = z + (-a[0] * si + a[2] * co) * s, Y = y + a[1] * s;
@@ -131,14 +134,37 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     }
   }
   console.log(`bambini ${nKids} · animali ${nAni}`);
+  // Natale: the crib on the south avenue; lamps and strings of lights along all six; snowmen beside them
+  put(type([meshCrib()], K.SOLID), 0, LAND, CRIB.z); occ.push([0, CRIB.z, 7]);
+  const tLamp = type([meshLamp(0), meshLamp(1)], K.SOLID, 70, 1e9, 900), tSwag = type([meshSwag()], K.SOLID, 1e9, 1e9, 420, 0, NO_SHADOW), tSnowman = [0, 1, 2].map((v) => type([meshSnowman(v)], K.SOLID, 1e9, 1e9, 420));
+  for (let k = 0; k < 6; k++) {
+    const t = SPOKES[k], c = cos(t), s = sin(t), way = [[RB.civ(t), RB.mid(t), 1.15], [RB.chi(t), RB.cho(t), k ? 0.5 : 1], [RB.gar(t), RB.out(t), 1.15]];
+    for (let r = LAMP_A, i = 0; r < LAMP_B + 1; r += LAMP_S, i++) {
+      let y = LAND; for (const [a, b, h] of way) if (r > a - 0.4 && r < b + 0.4) y = 10.31 + h * sin(PI * (r - a + 0.4) / (b - a + 0.8));
+      for (const sd of [-1, 1]) put(tLamp, r * c - sd * LAMP_W * s, y, r * s + sd * LAMP_W * c, 1, qYaw(k ? -t - PI / 2 : 0));
+      if (k || i > 1) put(tSwag, r * c, y, r * s, 1, qYaw(-t - PI / 2)); // none in front of the crib
+    }
+    [[176, 1], [204, -1], [266, -1], [347, 1], [361, -1]].forEach(([r, sd], i) => {
+      const lat = sd * 9.9, x = r * c - lat * s, z = r * s + lat * c; if (zoneOf(x, z) & 1 || edgeDist(x, z) < 2 || !free(x, z, 0.8)) return;
+      if (AUTO) console.log(`snowman ${x.toFixed(1)},${z.toFixed(1)}`);
+      put(tSnowman[(i + k) % 3], x, LAND, z, rrC(0.85, 1.15), qYaw(atan2(lat * s, -lat * c) + rrC(-0.4, 0.4))); occ.push([x, z, 1]);
+    });
+  }
+  // Father Christmas waits out of sight until he is called (santa.js)
+  const away = (m) => put(type([m], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE), 0, -900, 0, 1e-3);
+  SANTA.deer = away(meshReindeer(true)); { const t = type([meshReindeer(false)], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); for (let i = 0; i < 8; i++) put(t, 0, -900, 0, 1e-3); } away(meshSleigh());
+  const GC = [[0xc8202a, 0xe8b53c], [0x2c62c8, 0xf6eeda], [0x1f6b35, 0xc8202a], [0x7b3fc0, 0xe8b53c], [0xe85a9c, 0xf6eeda], [0xe8b53c, 0xc8202a]];
+  GC.forEach((c, i) => { const n = away(meshGift(...c)); if (!i) SANTA.gift = n; }); { const t = type([meshChute()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); for (let i = 0; i < 6; i++) { const n = put(t, 0, -900, 0, 1e-3); if (!i) SANTA.chute = n; } }
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
+  lit = true;
   for (const s of SPOKES) for (let r = 128; r < 640; r += 8.5) for (const sd of [-1, 1]) {
     const x = r * cos(s) - sd * 10.6 * sin(s), z = r * sin(s) + sd * 10.6 * cos(s), zn = zoneOf(x, z);
     if (r < 420 ? (zn === 4 || zn === 6) && edgeDist(x, z) > 13 && free(x, z, 1.5) : abs(angd(s, PI / 2)) > 0.1 && coastR(s) - r > 30 && rng() < 0.7) tree('cypress', x, r < 420 ? LAND : gH(x, z), z);
     // planters along the paved edge
     if (r < 420 && (zn === 2 || zn === 4 || zn === 6) && edgeDist(x, z) > 4) { const px = (r + 4.2) * cos(s) - sd * 8.4 * sin(s), pz = (r + 4.2) * sin(s) + sd * 8.4 * cos(s); if (zoneOf(px, pz) === zn && edgeDist(px, pz) > 3) planter(px, LAND, pz, -s); }
   }
+  lit = false;
   const pick = (x, z) => { const h = rng(), n = fbm(x / 60 + 5, z / 60 + 2, 2); return h < 0.17 ? 'cypress' : h < 0.17 + 0.28 * (1.3 - n) ? 'olive' : h < 0.56 ? 'plane' : h < 0.65 ? 'pine' : 'bloom'; };
   for (let gx = -420; gx < 420; gx += 6.3) for (let gz = -420; gz < 420; gz += 6.3) {
     const x = gx + rr(0, 5.8), z = gz + rr(0, 5.8), zn = zoneOf(x, z);

@@ -14,7 +14,7 @@ function buildWorld() {
   const put = (ty, x, y, z, s = 1, q = Q0, tint = 0xffffffff, sy = 1) => {
     if ((nI + 1) * 48 > IB.byteLength) { const n = new ArrayBuffer(IB.byteLength * 2); new Uint8Array(n).set(new Uint8Array(IB)); IB = n; IF = new Float32Array(n); IU = new Uint32Array(n); }
     const o = nI++ * 12; IF[o] = x; IF[o + 1] = y; IF[o + 2] = z; IF[o + 3] = s; IF[o + 4] = q[0]; IF[o + 5] = q[1]; IF[o + 6] = q[2]; IF[o + 7] = q[3];
-    IU[o + 8] = tint; IU[o + 9] = ty; IF[o + 10] = types[ty].flags & ALWAYS ? 1e6 : meshes[types[ty].lods[0]].rad * s * max(1, sy); IF[o + 11] = sy; types[ty].n++;
+    IU[o + 8] = tint; IU[o + 9] = ty; IF[o + 10] = types[ty].flags & ALWAYS ? 1e6 : meshes[types[ty].lods[0]].rad * s * max(1, sy); IF[o + 11] = sy; types[ty].n++; return nI - 1;
   };
   // ground masks, 1 m/texel over +-1024 m. City: r paved, g planting bed, b worn path. Farmed shelf: r track, g wide-row
   // crop, b parcel verge, a tilled field; LANDMAP there: crop colour (sqrt) and in alpha the earth between rows.
@@ -78,19 +78,16 @@ function buildWorld() {
   // podium balustrades: plaza edge and the two ledges, between the stairways
   for (let k = 0; k < 6; k++) for (const [R, y] of [[57.2, 40.46], [69.3, 30.46], [83.8, 20.46]]) { const c = asin((STAIR.hw + 1) / R); balArc(R, y, SPOKES[k] + c, SPOKES[k] + PI / 3 - c); }
 
-  // crystal, lotus, pylons, towers
-  const tCrystal = type([meshCrystal([[8.5, 0], [7.25, 84], [3.5, 95.5], [0, 101]])], K.CRYSTAL);
-  put(tCrystal, 0, 44.4, 0);
-  const tPetal = type([meshPetal()], K.CRYSTAL, 1e9, 1e9, 1e9, 0, THIN), tRim = type([meshPetalRim()], K.SOLID);
-  for (let i = 0; i < 16; i++) {
-    const inner = i % 2 === 0, a = i / 16 * TAU + 0.11, tilt = (inner ? 25 : 47) * DEG, len = inner ? 33 : 28, br = inner ? 10.4 : 13.2;
-    const y = [sin(tilt) * cos(a), cos(tilt), sin(tilt) * sin(a)], x = [-sin(a), 0, cos(a)], z = vcross(x, y), q = qBasis(x, y, z);
-    put(tPetal, br * cos(a), 44.5, br * sin(a), len, q); put(tRim, br * cos(a), 44.5, br * sin(a), len, q);
-  }
-  const tPylon = type([meshCrystal([[0.25, 0], [1.2, 2.4], [1.32, 7], [0.95, 10.4], [0, 12.6]], true)], K.CRYSTAL), tPyBase = type([meshPylonBase()], K.SOLID);
-  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU, x = 50.4 * cos(a), z = 50.4 * sin(a); put(tPyBase, x, 40, z, 1, qYaw(-a)); put(tPylon, x, 41.7, z, 1, qYaw(-a)); }
+  // great tree, candy canes, towers
+  // the great Christmas tree stands where the great crystal does the rest of the year, presents round its foot
+  put(type([meshGreatTree()], K.LEAF, 1e9, 1e9, 1e9), 0, TREE.y, 0, 1, Q0, rgb(0.21, 0.45, 0.27)); put(type([meshTreeTrim()], K.SOLID), 0, TREE.y, 0);
+  const tGift = [[0xc8202a, 0xf6eeda], [0x1f6b35, 0xe8b53c], [0x2c62c8, 0xf6eeda], [0x7b3fc0, 0xe8b53c], [0xe8b53c, 0xc8202a], [0xf6eeda, 0xc8202a]].map((c) => type([meshGift(...c)], K.SOLID, 1e9, 1e9, 900));
+  for (let i = 0; i < 44; i++) { const a = i * 2.39996, r = 9.8 + 4.9 * h2(i, 3), s = 1.1 + 1.5 * h2(i, 9); put(tGift[i % 6], r * cos(a), TREE.y + (r < 9.6 ? 0.9 : 0.05), r * sin(a), s, qYaw(h2(i, 5) * 6), 0xffffffff, 0.8 + 0.7 * h2(i, 7)); }
+  const tCandy = type([meshCandy()], K.SOLID), tPyBase = type([meshPylonBase()], K.SOLID);
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU, x = 50.4 * cos(a), z = 50.4 * sin(a); put(tPyBase, x, 40, z, 1, qYaw(-a)); put(tCandy, x, 41.6, z, 1, qYaw(-a + (i & 1 ? PI : 0) + PI / 2)); }
   const tw = [72, 80, 88].map((h) => { TOWER.h = h; return [type([meshCrystal([[TOWER.r0, 0], [TOWER.r1, h - TOWER.tip], [TOWER.r1 * 0.78, h - TOWER.tip * 0.72], [0, h]])], K.CRYSTAL), type([meshTowerTrim()], K.SOLID)]; });
-  for (let k = 0; k < 6; k++) { const a = TOWERS[k], v = tw[[72, 80, 88].indexOf(TOWER_HS[k])], x = TOWER_R * cos(a), z = TOWER_R * sin(a); put(v[0], x, 12.6, z, 1, qYaw(k * 0.4)); put(v[1], x, 0, z, 1, qYaw(k * 1.3)); }
+  const tTStar = type([meshTowerStar()], K.SOLID);
+  for (let k = 0; k < 6; k++) { const a = TOWERS[k], v = tw[[72, 80, 88].indexOf(TOWER_HS[k])], x = TOWER_R * cos(a), z = TOWER_R * sin(a); put(v[0], x, 12.6, z, 1, qYaw(k * 0.4)); put(v[1], x, 0, z, 1, qYaw(k * 1.3)); put(tTStar, x, 12.6 + TOWER_HS[k] + 1.6, z, 1, qYaw(PI / 2 - a)); }
 
   // water
   const wm = new MB(1 << 14);

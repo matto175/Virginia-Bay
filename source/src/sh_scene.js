@@ -1,6 +1,6 @@
 // shaders 2/4: instancing, GPU culling, materials (G-buffer) and shadow casters
 // material ids, shared by mesh generators and shaders
-const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, ANIMAL: 19, LEAF: 32 };
+const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, ANIMAL: 19, GLOW: 20, PAINT: 21, REIN: 22, LEAF: 32 };
 // leaf atlas tiles (material = M.LEAF + tile): crowns, then vines (TRAIL fringe, VLEAF / VBLOSSOM carpets)
 const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9 };
 
@@ -189,6 +189,16 @@ fn aniPose(pos: vec3f, nrm: vec3f, ext: vec4f, sd: f32) -> KP {
   o = rotY2(o, th); on = rotY2(on, th);
   return KP(vec3f(o.x, kp.y, o.y), vec3f(on.x, kn.y, on.y));
 }
+// reindeer gallop (parts 1-4: legs in pairs), Father Christmas waves (part 5): see meshReindeer, meshSleigh in xmas.js
+fn reinPose(p: vec3f, n: vec3f, part: u32) -> KP {
+  let T = view.cam.w * view.misc.w;
+  if (part >= 1u && part <= 4u) {
+    let fr = part < 3u; let pv = vec3f(0., .98, select(-.42, .42, fr)); let a = select(-.75, .7, fr) * sin(T * 8. + select(.9, 0., fr) + select(.35, 0., (part & 1u) == 1u)) + select(.15, -.35, fr);
+    return KP(pv + rotX(p - pv, a), rotX(n, a));
+  }
+  if (part == 5u) { let pv = vec3f(.34, 1.42, -.12); let a = .28 * sin(T * 6.) - .12; return KP(pv + rotZ(p - pv, a), rotZ(n, a)); }
+  return KP(p, n);
+}
 fn transform(v: VI) -> VO {
   let e = vis[v.ii]; let it = inst[e & 0xffffffu];
   let mat = u32(v.ext.x * 255. + .5);
@@ -196,6 +206,7 @@ fn transform(v: VI) -> VO {
   var vp = v.pos; var vn = v.nrm.xyz;
   if (mat == 18u) { let k = kidPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
   if (mat == 19u) { let k = aniPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
+  if (mat == 22u) { let k = reinPose(vp, vn, u32(v.ext.z * 255. + .5)); vp = k.p; vn = k.n; }
   let lp = vp * s;
   var q = it.q; var org = it.p.xyz;
   if (mat == 0u && v.ext.w > .99) {
@@ -209,8 +220,10 @@ fn transform(v: VI) -> VO {
     wp = vec3f(lp.x + view.lodc.x, 0., lp.z + view.lodc.z);
     wp.y = seaWave(wp.xz, clamp(vec4f(2.) - length(lp.xz) * ${((SEA_GROW - 1) * SEAK).toFixed(4)} * vec4f(.1765, .2857, .4615, .75), vec4f(0.), vec4f(1.))).x;
   }
-  if (mat == 7u || mat == 11u || mat >= 32u) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
+  if ((mat == 7u || mat == 11u || mat >= 32u) && it.rad < 45.) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
   var n = qrot(q, vn / s);
+  // small lights swell with distance, so a string of them never falls between pixels
+  if (mat == 20u && v.nrm.w > .7) { wp += n * clamp(distance(wp, view.lodc.xyz) * .0011 - .03, 0., .5) * view.misc.w; }
   if (mat == 8u) {
     // hovering craft loop around the rings; moored ones only bob
     let sd = f32(it.tint >> 24u) / 255.; let r = length(it.p.xz); let t = view.cam.w;
@@ -404,9 +417,13 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
 const KSKIN = array<vec3f, 4>(vec3f(.86, .6, .46), vec3f(.7, .44, .3), vec3f(.42, .23, .13), vec3f(.22, .11, .06));
 const KHAIR = array<vec3f, 5>(vec3f(.05, .035, .025), vec3f(.16, .08, .035), vec3f(.55, .38, .16), vec3f(.32, .11, .04), vec3f(.025, .02, .018));
 const KCLOTH = array<vec3f, 8>(vec3f(.75, .05, .04), vec3f(.85, .62, .04), vec3f(.1, .35, .78), vec3f(.12, .5, .1), vec3f(.85, .25, .45), vec3f(.9, .3, .03), vec3f(.35, .12, .65), vec3f(.8, .8, .76));
+// sleigh and reindeer palette (square roots): coat, white, black, antler, red, gold, red nose, green, skin, blue, violet, orange, lantern
+const REINC = array<vec3f, 13>(vec3f(.6, .4, .26), vec3f(.96, .95, .93), vec3f(.13, .11, .12), vec3f(.8, .68, .5), vec3f(.8, .1, .13), vec3f(.93, .7, .25), vec3f(1., .16, .1), vec3f(.13, .45, .24), vec3f(.92, .7, .57), vec3f(.2, .42, .85), vec3f(.55, .28, .8), vec3f(.95, .5, .15), vec3f(1., .78, .42));
+const SNOWC = vec3f(.84, .885, .96);
 const HORSE = array<vec3f, 4>(vec3f(.3, .14, .05), vec3f(.07, .045, .03), vec3f(.75, .72, .66), vec3f(.45, .2, .07));
 const KPANTS = array<vec3f, 4>(vec3f(.06, .12, .28), vec3f(.025, .04, .1), vec3f(.4, .33, .2), vec3f(.15, .15, .17));
-const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(.42, .3, .66), vec3f(.26, .32, .66), vec3f(.7, .68, .62), vec3f(.6, .12, .34), vec3f(.52, .4, .72), vec3f(.84, .5, .58));
+// winter: poinsettia and holly reds, frosted white, ice blue in place of the summer colours
+const FLOWERS = array<vec3f, 8>(vec3f(.55, .025, .03), vec3f(.78, .8, .84), vec3f(.62, .72, .86), vec3f(.72, .8, .9), vec3f(.8, .8, .78), vec3f(.6, .03, .05), vec3f(.68, .74, .86), vec3f(.5, .03, .04));
 @fragment fn fs(i: VO) -> GO {
   // all derivatives first, while control flow is uniform
   let p = i.wp; let dx = dpdx(p); let dy = dpdy(p); let fw = max(length(dx), length(dy));
@@ -421,12 +438,12 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
   if ((fb & 127u) != 127u) { let f = f32(fb & 127u) / 127.; if ((fb & 128u) != 0u) { if (nz < 1. - f) { discard; } } else if (nz >= f) { discard; } }
   if (REFL && i.wp.y < view.jit.w) { discard; }
   var o: Mt; o.metal = 0.; o.inlay = 0.; o.trans = 0.; o.nb = vec3f(0.); o.rough = .5; o.alb = vec3f(.8);
-  var ao = i.ao; var glass = 0.;
+  var ao = i.ao; var glass = 0.; var shade = 1.;
   if (mat >= 32u) {
     // leaves: crisp atlas cutout (TAA smooths the edges), threshold dropping with distance so far crowns keep density.
     // Nothing may depend on view angle: edge-on fades made whole sprays vanish.
     let c = textureSampleGrad(tLeaf, sLin, luv, lux * lg, luy * lg);
-    let v = i.uv.z; let tn = i.tint.rgb * i.tint.rgb; var petal: vec3f;
+    let v = i.uv.z; let tn = i.tint.rgb * i.tint.rgb; var petal: vec3f; shade = .5 + .6 * c.r;
     if (onWall(tile)) {
       // vine; the distance rule takes the finer screen direction (a slanted card is not a far one)
       let lod = max(0., .5 * log2(min(dot(lux * lq, lux * lq), dot(luy * lq, luy * lq)) * 4194304.));
@@ -483,7 +500,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     o.alb = mix(vec3f(.66, .64, .57), vec3f(.74, .7, .58), A.r) * (.82 + .3 * B.a) * (1. - .16 * line(min(f.x, f.y), .015, fw)) * (.98 + .04 * h21(floor(g))); o.rough = .6; o.nb = triN(p, dx, dy, w, 1.1, true) * .35;
   } else if (mat == 6u) {
     // window glass: the dim warm room behind; the lighting pass adds the Fresnel reflection (last G-buffer channel = glass)
-    glass = 1.; o.rough = .05; o.alb = vec3f(.05, .046, .042);
+    glass = 1.; o.rough = .05; o.alb = vec3f(.034, .031, .028);
     if (i.uv.z > .002) {
       // a wall window's pane has its own uv (0-1) and random (uv.z); the room is a box behind it, ray-traced in the
       // pane's frame, so it shifts with the camera
@@ -512,6 +529,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
         let cur = vec3f(.5, .46, .4) * mix(vec3f(1.), vec3f(.85, .92, 1.05), fract(r * 23.)) * mix(.8, .62 + .36 * fold, sat(1. - fu / (cw * .12)));
         o.alb = mix(o.alb, cur, 1. - ss(cw - fu, cw + fu, cu));
       }
+      if (fract(r * 17.3) > .68) { o.alb *= .06; } // nobody home: about one window in three is dark
     }
   } else if (mat == 7u) {
     let s = vec3f(1., .22, 1.); let A = tri(tNoiseA, i.lp * s, dx * s, dy * s, w, 1.3); let B = tri(tNoiseA, p, dx, dy, w, 4.);
@@ -528,8 +546,16 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     else if (slot == 5u) { o.alb = KCLOTH[((pick >> 5u) + 3u) & 7u] * (.9 + .15 * A.r); o.rough = .8; }
     else if (slot == 6u) { o.alb = KCLOTH[u32(i.tint.a * 255. + .5) % 6u] * 1.1; o.rough = .35; } // the ball
     else if (slot == 7u) { o.alb = vec3f(.85, .2, .3); o.rough = .7; } // the rope
+    else if (slot == 8u) { o.alb = KCLOTH[(pick >> 3u) & 7u] * (.85 + .3 * A.r); o.rough = .95; } // hat, scarf, gloves
     else { o.alb = select(vec3f(.06, .05, .05), vec3f(.78, .78, .76), (pick & 64u) != 0u); o.rough = .5; }
   }
+  else if (mat == 20u) {
+    // lights: colour in uv, strength in the window channel; strings twinkle, lanterns and stars (occlusion below .7) burn steadily
+    let ph = dot(i.uv, vec3f(17., 29., 41.)) + floor(dot(i.lp, vec3f(1.7, .9, 1.3))) * 1.9 + i.q.y * 40.;
+    o.alb = i.uv * i.uv; o.rough = .7; glass = select(.09 + .13 * ss(-.4, .8, sin(view.cam.w * 2.1 + ph)), .24, i.ao < .7); ao = 1.;
+  }
+  else if (mat == 21u) { o.alb = i.uv * i.uv; o.rough = .42; }
+  else if (mat == 22u) { let c = REINC[u32(i.uv.x * 255. + .5) / 20u]; o.alb = c * c; o.rough = .5; let sl = u32(i.uv.x * 255. + .5) / 20u; if (sl == 6u || sl == 12u) { glass = .3; } if (sl == 5u) { o.metal = .6; o.rough = .3; } }
   else if (mat == 19u) {
     // animali: species from uv.z (ext.w); coat per animal; slot in uv.x
     let code = u32(i.uv.z * 255. + .5); let spc = code >> 6u; let slot = u32(i.uv.x * 255. + .5) / 60u;
@@ -542,7 +568,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     else if (slot == 2u) { o.alb = light; o.rough = .8; }
     else { o.alb = vec3f(.01); o.rough = .15; }
   }
-  else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .22; o.rough = .9; o.trans = .2; } // cypress core, planter soil
+  else if (mat == 11u) { o.alb = i.tint.rgb * i.tint.rgb * .55; o.rough = .9; o.trans = .2; } // cypress core, planter soil
   else if (mat == 12u) {
     let g = p.xz / .9; let f = min(fract(g), 1. - fract(g)) * .9; let m = marble(p, dx, dy, w, vec3f(0.));
     o.alb = vec3f(.76, .72, .64) * m.rgb * (.95 + .1 * h21(floor(g))) * (1. - .4 * line(min(f.x, f.y), .006, fw)); o.rough = .42; o.nb = triN(p, dx, dy, w, 2.3, false) * .05;
@@ -558,6 +584,24 @@ const FLOWERS = array<vec3f, 8>(vec3f(.52, .08, .24), vec3f(.8, .36, .5), vec3f(
     if (ac + (A.r - .5) * .55 + (B.a - .5) * .3 > .84) { discard; }
     let foam = ss(.3, .62, stp * 1.2 + (A.r - .5) * .9 + (B.r - .5) * .4 + ss(.45, .9, ac) * .35);
     o.alb = mix(vec3f(.1, .2, .19), mix(vec3f(.4, .5, .53), vec3f(.88, .9, .92), ss(.3, .72, A.r * .7 + B.a * .6)), foam); o.rough = mix(.1, .6, foam);
+  }
+  // snow lies on whatever faces up: roofs, walls, lawns, boughs. The avenues are swept (a dusting, drifts at the sides)
+  if (mat >= 32u || (mat < 18u && mat != 6u && mat != 5u && mat != 16u && mat != 8u && !(mat == 13u && i.sc.w < 60.))) {
+    let s1 = textureSampleGrad(tNoiseA, sRep, p.xz * .11, dx.xz * .11, dy.xz * .11); let s2 = textureSampleGrad(tNoiseA, sRep, p.xz * .9, dx.xz * .9, dy.xz * .9);
+    let r = length(p.xz); var sn = 0.;
+    if (mat >= 32u) { sn = ss(select(-.4, .0, onWall(tile)), .65, N.y + (i.uv.z - .5) * .45 + (s2.r - .5) * .9) * select(.88, .6, onWall(tile)) * select(1., .16, i.sc.w > 45.); }
+    else {
+      sn = ss(.42, .72, N.y + (s1.r - .5) * .35 + (s2.a - .5) * .25);
+      let mp = textureSampleGrad(tMap, sLin, p.xz / 2048. + .5, dx.xz / 2048., dy.xz / 2048.);
+      if ((mat == 13u && mp.r > .5) || mat == 1u || mat == 14u || mat == 12u) {
+        let a6 = (fract((atan2(p.z, p.x) - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let lat = select(20., abs(r * sin(a6)), r > 60.);
+        o.rough = max(o.rough, .42); // frosted: no mirror polish in winter
+        sn *= mix(.1 + .32 * ss(.5, .62, s1.r + (s2.r - .5) * .35), .97, ss(5.4, 7.6, lat + (s2.r - .5) * 2.4) * ss(100., 126., r) + ss(.52, .6, s1.r + (s2.r - .5) * .3) * .5 * (1. - ss(100., 126., r)));
+      }
+      // none under water or where waves wash
+      sn *= select(ss(.6, 2.4, p.y + (s2.r - .5)), ss(${WATER}, ${WATER + 0.3}, p.y), r < 432.);
+    }
+    o.alb = mix(o.alb, SNOWC * (.93 + .1 * s2.r) * shade, sat(sn)); o.rough = mix(o.rough, .62, sn); o.nb = mix(o.nb, triN(p, dx, dy, vec3f(0., 1., 0.), .5, false) * .12, sn * select(1., 0., mat >= 32u)); o.metal *= 1. - sn; o.inlay *= 1. - sn; o.trans *= 1. - .7 * sn;
   }
   N = normalize(N - o.nb);
   // specular AA: in-pixel curvature widens the highlight instead of sparkling
@@ -604,13 +648,14 @@ const W_GBUF_LOW = W_GBUF.replace(/discard;/g, '') + /*wgsl*/`
 }
 @fragment fn fsLeafLow(i: VO) -> GO {
   let mat = i.mi.x; let tile = max(mat, 32u) - 32u; let c = textureSample(tLeaf, sLin, atlasUV(tile, i.uv.xy));
-  let tn = i.tint.rgb * i.tint.rgb; let v = i.uv.z; var alb = tn * .22; var rough = .9; var trans = .2;
+  let tn = i.tint.rgb * i.tint.rgb; let v = i.uv.z; var alb = tn * .55; var rough = .9; var trans = .2;
   if (mat == 7u) { alb = vec3f(.19, .16, .125) * (.5 + .5 * i.tint.g); trans = 0.; }
   else if (mat >= 32u) {
     var petal: vec3f; trans = .75;
     if (onWall(tile)) { alb = tn * (.4 + .9 * c.r) * mix(vec3f(1.16, 1.05, .78), vec3f(.8, .94, 1.03), c.b) * (.92 + .16 * fract(v * 7.31)); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.82 + .36 * c.b); rough = .42; }
     else { alb = tn * (.55 + .75 * c.r) * mix(vec3f(1.12, 1.03, .85), vec3f(.85, .97, 1.02), v); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.85 + .3 * v); rough = .5; }
     if (c.g > .5) { alb = petal; trans = .4; }
+    let sn = ss(select(-.4, .0, onWall(tile)), .65, normalize(i.n).y + (v - .5) * .45 + (c.b - .5) * .5) * select(.88, .6, onWall(tile)) * select(1., .16, i.sc.w > 45.); alb = mix(alb, SNOWC * (.5 + .6 * c.r), sn); trans *= 1. - .7 * sn;
   }
   var g: GO; g.a = vec4f(sqrt(sat3(alb)), 0.); g.n = vec4f(normalize(i.n), rough); g.m = vec4f(i.ao, 0., trans, 0.);
   return g;

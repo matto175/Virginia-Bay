@@ -115,6 +115,7 @@ const W_FX2 = /*wgsl*/`
     let rw = 22. + 60. * view.pulse.x; sl += normalize(p.xz) * sin((r - rw) * .9) * exp(-sq((r - rw) / 9.)) * .05 * exp(-r / 300.);
     rough2 = .0004 + (.006 * sat(fw / .9) + .004 * sat(fw / 2.5)) * k * k;
   }
+  if (kind == 0u) { sl *= .1; } // frozen canals
   let N = normalize(vec3f(-sl.x, 1., -sl.y)); let nv = max(dot(N, V), 1e-3);
   let F = .02 + .98 * pow(1. - nv, 5.);
   // under the surface: the scene behind, bent and coloured by the water depth
@@ -144,6 +145,15 @@ const W_FX2 = /*wgsl*/`
   }
   if (kind == 1u) { refl *= vec3f(.2, .17, .5); } // dark mirror, violet cast
   var col = mix(under, refl, select(F, min(F, .55), kind == 1u));
+  if (kind == 0u) {
+    // ice: blue-grey glass with white cracks and trapped bubbles, wind-blown snow lying in patches and along the walls
+    let a = textureSampleGrad(tNoiseA, sRep, p.xz / 31., dx / 31., dy / 31.); let b = textureSampleGrad(tNoiseA, sRep, p.xz / 7.7 + .3, dx / 7.7, dy / 7.7); let c = textureSampleGrad(tNoiseA, sRep, p.xz / 2.1, dx / 2.1, dy / 2.1);
+    let snow = sat(ss(.5, .62, a.r + (b.r - .5) * .4 + (c.r - .5) * .12) + ss(1.4, .2, thick0) * .0);
+    let crack = sat(b.b * 1.1 + a.b * .8) * (1. - snow);
+    let E = view.sunc.rgb * shw * L.y / PI + skyLut(vec3f(0., 1., 0.)) * 1.7 + lampLight(p, vec3f(0., 1., 0.));
+    let body = mix(vec3f(.16, .27, .36) * (.8 + .5 * a.a), vec3f(.75, .84, .92), crack) * E + under * .25;
+    col = mix(mix(body, refl, sat(F * .9 + .05)), vec3f(.84, .885, .96) * E, snow);
+  }
   // dark line where water meets stone
   if (kind < 2u) { col *= mix(.5, 1., ss(0., .35, thick0)); }
   // sun glitter

@@ -51,17 +51,19 @@ function meshTree(seed, P, lod) {
   return mb.build();
 }
 // Italian cypress: dark core wrapped in upright sprays
+// in winter the cypresses are firs: a tiered cone
+const FIR_H = 15, firR = (t) => 2.5 * pow(1 - t, 0.85) * (0.72 + 0.28 * (1 - (t * 8) % 1)) + 0.06;
 function meshCypress(seed, lod) {
-  const mb = new MB(4096), rng = RNG(seed), H = 15, R = 1.3, rr = (t) => R * pow(sin(PI * pow(t, 0.5)), 0.75) * (1 - 0.3 * t) + 0.05;
+  const mb = new MB(4096), rng = RNG(seed), H = FIR_H, rr = firR;
   mb.mat = M.BARK; if (lod < 4) mb.tube([[0, -0.4, 0, 0.2], [0, 1.2, 0, 0.17]], lod === 3 ? 3 : 5, false);
-  mb.mat = M.CORE; const prof = [], np = lod > 3 ? 3 : lod === 3 ? 4 : 9; for (let i = 0; i <= np; i++) { const t = i / np; prof.push([rr(0.04 + t * 0.94) * 0.66, (lod > 3 && !i ? -0.4 : 0.7) + t * (H - 1.2)]); }
+  mb.mat = M.CORE; const prof = [], np = lod > 3 ? 3 : lod === 3 ? 4 : 9; for (let i = 0; i <= np; i++) { const t = i / np; prof.push([(2.5 * pow(1 - t * 0.98, 0.85) + 0.06) * 0.62, (lod > 3 && !i ? -0.4 : 0.7) + t * (H - 1.2)]); }
   mb.lathe(prof, { seg: lod > 3 ? 3 : lod === 3 ? 4 : lod ? 5 : 8, ao: () => 0.45 });
   // LOD 4 (Low): six tall sprays
-  const n = [900, 260, 60, 18, 6][lod], w = 0.36 * [1, 1.7, 3.2, 5.5, 5.5][lod] * LEAFK, h = 0.52 * [1, 1.7, 3.2, 5.5, 10][lod] * LEAFK;
+  const n = [1100, 330, 80, 26, 12][lod], w = 0.42 * [1, 1.8, 3.4, 5.4, 6][lod] * LEAFK, h = 0.5 * [1, 1.8, 3.4, 5.4, 7][lod] * LEAFK;
   for (let i = 0; i < n; i++) {
-    const t = 0.03 + 0.95 * pow(rng(), 0.85), a = rng() * TAU, r = rr(t) * (0.78 + 0.2 * rng()), c = cos(a), s = sin(a), lean = 0.2 + 0.25 * rng();
-    const up = vnorm([c * lean, 1, s * lean]), rt = [-s, 0, c], N = vnorm([c, 0.35, s]);
-    mb.mat = M.LEAF + LT.CYPRESS; mb.ec = rng() * 255 | 0;
+    const t = 0.02 + 0.95 * (1 - sqrt(1 - rng() * 0.985)), a = rng() * TAU, r = rr(t) * (0.74 + 0.22 * rng()), c = cos(a), s = sin(a), lean = 0.35 + 0.4 * rng();
+    const up = vnorm([c, -lean, s]), rt = [-s, 0, c], N = vnorm([c, 0.55, s]);
+    mb.mat = M.LEAF + (lod < 2 ? LT.PINE : LT.CYPRESS); mb.ec = rng() * 255 | 0;
     mb.card([c * r, 0.5 + t * (H - 0.9), s * r], [rt[0] * w, 0, rt[2] * w], [up[0] * h, up[1] * h, up[2] * h], N, 0.5 + 0.5 * rng() * (0.5 + 0.5 * t));
   }
   return mb.build();
@@ -422,8 +424,8 @@ function meshKids(mode, n, seed) {
       part(4, leg, [[0.001, 0], [0.058, 0], [0.062, 0.035], [0.05, 0.075], [0, 0.08]], { seg: 8, cx: lx, cz: 0.02 });
       part(3, leg, [[0.046, 0.06], [0.05, 0.33], [0.062, 0.6], [0.04, 0.68], [0, 0.69]], { seg: 8, cx: lx });
       part(2, arm, [[0.043, 0.8], [0.047, 0.95], [0.03, 1.0], [0, 1.01]], { seg: 8, cx: ax });
-      part(0, arm, [[0.03, 0.55], [0.034, 0.6], [0.036, 0.82]], { seg: 7, cx: ax });
-      part(0, arm, ball(0.54, 0.038, 4), { seg: 7, cx: ax });
+      part(2, arm, [[0.036, 0.57], [0.04, 0.62], [0.043, 0.82]], { seg: 7, cx: ax });
+      part(8, arm, ball(0.54, 0.044, 4), { seg: 7, cx: ax });
     }
     part(2, 0, [[0.07, 0.6], [0.118, 0.62], [0.126, 0.76], [0.132, 0.9], [0.118, 0.99], [0.06, 1.03], [0, 1.035]], { seg: 12 });
     if (girl) part(5, 0, [[0.001, 0.5], [0.2, 0.5], [0.185, 0.54], [0.14, 0.7], [0.124, 0.8], [0, 0.81]], { seg: 14 });
@@ -433,6 +435,9 @@ function meshKids(mode, n, seed) {
     // hair: a cap over the crown and the back of the head; long hair falls down the back, a ponytail sticks out
     part(1, 0, ball(1.172, 0.108, 6, 18, 90), { seg: 14 });
     part(1, 0, ball(1.172, 0.108, 5, -40, 22), { seg: 10, a0: PI * 1.02, a1: PI * 1.98 });
+    // winter: a woolly hat with a pompom, a scarf
+    part(8, 0, [[0.118, 1.2], [0.122, 1.225], [0.116, 1.25], [0.096, 1.3], [0.05, 1.335], [0, 1.345]], { seg: 14 }); part(8, 0, ball(1.36, 0.034, 5), { seg: 8 });
+    part(8, 0, [[0.06, 0.99], [0.088, 1.01], [0.088, 1.05], [0.05, 1.075]], { seg: 12 }); part(8, 0, [[0.024, 0.8], [0.028, 0.82], [0.024, 1.03]], { seg: 6, cx: 0.05, cz: 0.115 });
     if (hair === 2) part(1, 0, [[0.112, 0.86], [0.124, 0.95], [0.12, 1.1], [0.11, 1.18]], { seg: 9, a0: PI * 1.05, a1: PI * 1.95 });
     if (hair === 3) part(1, 0, ball(1.12, 0.045, 5).map(([r, y]) => [r * 0.9, y + (y - 1.12) * 1.2]), { seg: 8, cz: -0.13 });
   }

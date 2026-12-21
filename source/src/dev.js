@@ -1,5 +1,5 @@
 // development tools: dev.html only (npm run build:dev)
-// F: fly the scripted 60 s path; B: the same flight as a benchmark; F, B or 1-6 stop a flight
+// F: fly the scripted 60 s path; G: the same flight as a benchmark; F, G or 1-6 stop a flight
 // for tools/shot.mjs (?auto=1): __shot() stills and fly-through frames, __bench() benchmark, __stats() GPU time per stage
 {
   const LOGN = 1 << 16, logFrame = new Float32Array(LOGN), logGpu = new Float32Array(LOGN);
@@ -40,7 +40,7 @@
   let benchTS = !QP.has('nots'); // ?nots: benchmark without reading GPU timings back
   addEventListener('keydown', (e) => {
     if (menu || e.repeat) return;
-    if (e.code === 'KeyF' || e.code === 'KeyB') { if (flying) stop(); else start(e.code === 'KeyB'); } else if (/Digit[1-8]/.test(e.code)) stop();
+    if (e.code === 'KeyF' || e.code === 'KeyG') { if (flying) stop(); else start(e.code === 'KeyG'); } else if (/Digit[1-9]/.test(e.code)) stop();
   });
   const c2 = document.createElement('canvas');
   const grab = (crop) => {
@@ -135,6 +135,8 @@
   // land height under "x,z;x,z;..."
   window.__ground = (s) => s.split(';').map((p) => { const [x, z] = p.split(',').map(Number); return terrainH(x, z).toFixed(1); }).join(' ');
   window.__stats = () => PASSES.map((p, i) => `${p} ${gpuMs[i].toFixed(2)}`).join('  ') + `  | total ${gpuMs[NP].toFixed(2)} ms`;
+  // call Father Christmas and run his flight for s seconds without drawing
+  window.__santa = (s) => { if (santaGone()) callSanta(); for (let i = 0; i < s * 20; i++) { F[TIME] += 0.05; moveSanta(0.05, F[TIME]); } F[SLT] = F[TIME]; F[SPK] = F[TIME] + 5; sAt(sT / S_KEY, sP); return [sT, ...sP].map((v) => v.toFixed(1)).join(); };
   if (AUTO) tsOn = hasTS;
   window.__ready = true;
 }

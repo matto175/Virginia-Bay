@@ -1,9 +1,11 @@
 // world layout: shared by the meshes, the planting and the shaders
 // metres, +Y up, city centre at the origin, +Z south (harbour), -Z north (mountains); x = r cos t, z = r sin t
 const WATER = 6.5, LAND = 10, POD_Y = 40, TIP_Y = 145;
+// avenue lamps (xmas.js builds them, lampLight in sh_light.js lights with them): first, last, spacing along the avenue, distance from its axis
+const LAMP_A = 136.4, LAMP_B = 408.4, LAMP_S = 17, LAMP_W = 6.3;
 const PULSE = 12; // seconds between beats of the city's energy pulse
 const SEA_GROW = 1.034; // each sea ring this much wider than the last (meshSea, and the swell's fade in the shader)
-const SUN = vnorm([-0.91, 0.171, -0.33]); // towards the sun: 10 degrees up, west-north-west (golden hour)
+const SUN = vnorm([-0.392, 0.375, -0.84]); // the light in the sky, here the moon: 22 degrees up, north-north-west, behind the great tree from the south
 const SPOKES = [0, 1, 2, 3, 4, 5].map((k) => PI / 2 + k * PI / 3); // south first
 const TOWERS = [0, 1, 2, 3, 4, 5].map((k) => k * PI / 3); // east first
 const TOWER_R = 190, SPOKE_W = 7; // tower distance from centre; half width of a spoke
@@ -174,13 +176,14 @@ const FALL_X = [-430, 760];
 // position + look-at; keys 1-6
 const POSES = [
   [90, 262, 770, 0, 20, 0],
-  [0, 15, 258, 0, 48, 0],
+  [0, 12.5, 263, 0, 34, 0],
   [241, 8.5, 42, 164, 14, 76],
   [0, 41.8, 56.5, 0, 62.5, 0],
   [215, 34, 285, 0, 22, 0],
   [-869.4, 18.3, 139.7, -1092.4, -22, -61],
-  [4.5, 11.9, 169.5, 0, 10.7, 162], // 7: il girotondo sul viale sud (aggiunta)
-  [-9.5, 14.2, 285.6, -23.7, 11.2, 271.4], // 8: i cavalli nel quartiere dei giardini (aggiunta)
+  [4.6, 12.3, 170, -0.4, 14.6, 146], // 7: il girotondo davanti al presepe, il grande albero dietro
+  [-28, 13.4, 285, -22, 11.6, 270], // 8: i cavalli nel quartiere dei giardini (aggiunta)
+  [-0.1, 12.0, 151.3, 0.05, 11.05, 146.4], // 9: il presepe da vicino
 ];
 // 60 s path: position + look-at every 2.5 s on one Catmull-Rom spline (<= 150 m and ~80 degrees between points)
 const FLY = new Float32Array([

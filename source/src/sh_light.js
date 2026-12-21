@@ -56,6 +56,28 @@ fn aerial(c: vec3f, ro: vec3f, rd: vec3f, d: f32) -> vec3f {
   let ins = mix(skyLut(normalize(vec3f(rd.x, max(rd.y, 0.) + .035, rd.z))), skyLut(normalize(vec3f(-view.sun.z, .1, view.sun.x))) * vec3f(.9, 1., 1.12), .62 * exp(-od * 1.5e-4));
   return c * tr + ins * (1. - exp(-od * 3.3e-4));
 }
+// the lamps along the avenues: the nearest four, found from their spacing (LAMP in xmas.js), so any number costs the same.
+// Then the great tree, the crib and the comet over it, and the sleigh.
+const LAMPC = vec3f(1., .6, .27);
+fn glowAt(p: vec3f, n: vec3f, q: vec3f, I: f32, R: f32) -> f32 {
+  let d = q - p; let d2 = dot(d, d); let w = sat(1. - sq(d2 / (R * R))); return I * w * w / (d2 + 1.2) * sat(dot(n, d) * inverseSqrt(d2 + 1e-4) * .75 + .25);
+}
+fn lampLight(p: vec3f, n: vec3f) -> vec3f {
+  var o = vec3f(0.); let r = length(p.xz);
+  if (r > 110. && r < 440. && p.y < 40.) {
+    let th = atan2(p.z, p.x); let a6 = (fract((th - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let t0 = th - a6;
+    let er = vec2f(cos(t0), sin(t0)); let et = vec2f(-er.y, er.x); let u = r * cos(a6); let v = r * sin(a6);
+    if (abs(v) < 34.) {
+      let P = vec3f(u, p.y, v); let N = vec3f(dot(n.xz, er), n.y, dot(n.xz, et)); let k0 = floor((u - ${LAMP_A}) / ${LAMP_S}.);
+      for (var i = 0; i < 4; i++) { let x = clamp(${LAMP_A} + ${LAMP_S}. * (k0 + f32(i & 1)), ${LAMP_A}, ${LAMP_B}); o += LAMPC * glowAt(P, N, vec3f(x, ${LAND + 4.2}, ${LAMP_W} * f32((i >> 1) * 2 - 1)), 15., 30.); }
+    }
+  }
+  if (r < 260.) { o += vec3f(1., .66, .34) * glowAt(p, n, vec3f(0., 72., 0.), 620. * (.85 + .15 * view.pulse.y), 260.) * ss(4., 15., r); }
+  if (r < 24. && p.y > 47.) { o += vec3f(.62, .54, .42) * (.75 + .25 * n.y); } // the great tree's own lights on its boughs
+  if (abs(p.x) < 30. && abs(p.z - 146.) < 34.) { o += vec3f(1., .82, .6) * (glowAt(p, n, vec3f(0., 12.2, 146.9), 3.4, 9.) + glowAt(p, n, vec3f(0., 13., 152.), 9., 15.)) + vec3f(1., .88, .6) * glowAt(p, n, vec3f(0., 17.6, 146.5), 16., 30.); }
+  if (view.santa.w > 0.) { o += vec3f(1., .72, .42) * glowAt(p, n, view.santa.xyz, 26. * view.santa.w, 60.); }
+  return o;
+}
 // energy pulse: two rings (the second fainter) running out at 60 m/s, carried by gold inlay, lighting what they pass
 fn pulseK(r: f32, x: f32) -> f32 { return exp(-sq((r - 22. - 60. * x) / 14.)) * ss(0., .35, x); }
 fn pulseAt(r: f32) -> vec3f {
@@ -80,7 +102,7 @@ fn leafy(px: vec2i) -> bool { return textureLoad(tG2, px, 0).b > .35; }
 const BAYER = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
 @fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
   let px = vec2i(fc.xy) * 2; let P = vpos(px);
-  if (P.z > 2500. || leafy(px)) { return vec4f(1., P.z, 0., 1.); }
+  if (P.z > 2500. || leafy(px)) { return vec4f(1., min(P.z, 6.e4), 0., 1.); } // kept inside a half float: an infinite depth here burns white edges along the sky
   let nw = textureLoad(tG1, px, 0).xyz; let n = normalize(vec3f(dot(nw, view.right.xyz), dot(nw, view.up.xyz), dot(nw, view.fwd.xyz)));
   let V = normalize(-P); let R = clamp(P.z * .07, 1.1, 5.);
   let rpx = clamp(R * view.res.y * .5 / (view.up.w * P.z), 5., 150.);
@@ -132,7 +154,7 @@ const W_VOL = W_COMMON + W_FS + /*wgsl*/`
     else { let s2 = view.sm[2] * vec4f(p, 1.); if (max(abs(s2.x), abs(s2.y)) < .985) { lit = textureSampleCompareLevel(tSh2, sCmp, vec2f(s2.x * .5 + .5, .5 - s2.y * .5), s2.z); } }
     acc += lit * exp(-max(p.y, 0.) / 650.);
   }
-  return vec4f(acc / N * far / 800., z, 0., 1.);
+  return vec4f(acc / N * far / 800., min(z, 6.e4), 0., 1.);
 }
 `;
 
@@ -260,11 +282,11 @@ fn shafts(fc: vec2f, z: f32, rd: vec3f) -> vec3f {
   // a recessed pane still mirrors what's in front: the reveal dims it only a little
   if (glass) { env = surround(R, env, wp); so = mix(so, 1., .6); }
   col += env * envBRDF(f0, rough, nv) * so;
-  // the crystal's own light, close by: breathing and flaring with the pulse
-  let lc = vec3f(0., 60., 0.) - wp; let dl = dot(lc, lc);
-  col += dc * vec3f(.75, .9, 1.) * (.5 + .5 * view.pulse.y + 1.6 * view.pulse.z) * 28. / (dl + 90.) * sat(dot(N, lc) * inverseSqrt(dl) * .7 + .3) * ao;
+  // lamps, tree, crib and sleigh; lit windows and things that shine by themselves (g2.a: 1 window, below .5 a light's strength)
+  col += dc * lampLight(wp, N) * (.35 + .65 * ao) + dc * lampLight(wp, -N) * trans * .25;
+  if (glass) { col += alb * vec3f(1., .69, .36) * 6.5; } else if (g2.a > .01) { col += alb * g2.a * 15.; }
   // the pulse runs along gold inlay and sweeps a ring of light near the ground
-  col += pu * g0.a * 9. + dc * pu * .55 * exp(-max(wp.y - 12., 0.) / 40.) * (.4 + .6 * ao);
+  col += pu * g0.a * 3. + dc * pu * .12 * exp(-max(wp.y - 12., 0.) / 40.) * (.4 + .6 * ao);
   return vec4f(aerial(col, view.cam.xyz, rd, dist) + shafts(fc.xy, z, rd), 1.);
 }
 `;
@@ -339,9 +361,9 @@ fn agx(c: vec3f) -> vec3f {
   let k = 1. / (1. + lum(c)); let kn = 1. / (1. + lum(nb));
   c = max(c + (c * k - nb * kn) * .3 / k, vec3f(0.));
   let bl = textureSampleLevel(tB, sLin, uv, 0.).rgb;
-  c = mix(c, bl, .04);
-  // exposure, soft vignette, white balance for the warm low sun
-  let q = uv - .5; c *= (1. - dot(q, q) * .3) * view.sunc.w * vec3f(1.07, 1., .9);
+  c = mix(c, bl, .085); // lights bloom in the cold air
+  // exposure, soft vignette
+  let q = uv - .5; c *= (1. - dot(q, q) * .5) * view.sunc.w;
   c = agx(c);
   let n = ign(fc.xy) + ign(fc.xy + 37.) - 1.;
   return vec4f(c + n / 255., 1.);

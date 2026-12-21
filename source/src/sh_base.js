@@ -1,34 +1,4 @@
 // shaders 1/4: shared code, textures and tables baked at load, sky and atmosphere
-// atmosphere (CPU side: the sun's colour at the ground)
-// Rayleigh + Mie + ozone, same constants as the sky shader; metres
-const ATM = { RG: 6360e3, RT: 6440e3, BR: [5.802e-6, 13.558e-6, 33.1e-6], BM: 0.85e-5, BME: 0.95e-5, BO: [0.65e-6, 1.881e-6, 0.085e-6], HR: 8000, HM: 1200 };
-const E0 = 16; // sun illuminance above the atmosphere, scene units
-// ground-to-sun transmittance, and the multiple-scattering factor PSI (Hillaire 2020) at the ground
-const atmo = () => {
-  const { RG, RT, BR, BM, BME, BO, HR, HM } = ATM, o = [0, RG + 30, 0];
-  const dens = (p) => { const h = hypot(p[0], p[1], p[2]) - RG; return [exp(-h / HR), exp(-h / HM), max(0, 1 - abs(h - 25e3) / 15e3)]; };
-  const far = (p, d, R) => { const b = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], c = p[0] * p[0] + p[1] * p[1] + p[2] * p[2] - R * R, q = b * b - c; return q < 0 ? -1 : -b + sqrt(q); };
-  const near = (p, d, R) => { const b = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], c = p[0] * p[0] + p[1] * p[1] + p[2] * p[2] - R * R, q = b * b - c; return q < 0 || b > 0 ? -1 : -b - sqrt(q); };
-  const trans = (p, d, n) => {
-    const tm = far(p, d, RT), dt = tm / n, od = [0, 0, 0];
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) * dt, q = dens([p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t]); od[0] += q[0] * dt; od[1] += q[1] * dt; od[2] += q[2] * dt; }
-    return [0, 1, 2].map((c) => exp(-(BR[c] * od[0] + BME * od[1] + BO[c] * od[2])));
-  };
-  const sd = [hypot(SUN[0], SUN[2]), SUN[1], 0], Ts = trans(o, sd, 64);
-  const L2 = [0, 0, 0], fms = [0, 0, 0], NA = 8, NB = 16, NS = 24;
-  for (let a = 0; a < NA; a++) for (let b = 0; b < NB; b++) {
-    const ct = 1 - 2 * (a + 0.5) / NA, st = sqrt(1 - ct * ct), ph = (b + 0.5) / NB * TAU, d = [st * cos(ph), ct, st * sin(ph)];
-    let tm = near(o, d, RG); if (tm < 0) tm = far(o, d, RT);
-    const od = [0, 0, 0], dt = tm / NS;
-    for (let i = 0; i < NS; i++) {
-      const t = (i + 0.5) * dt, p = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t], q = dens(p), tsun = trans(p, sd, 10);
-      od[0] += q[0] * dt; od[1] += q[1] * dt; od[2] += q[2] * dt;
-      for (let c = 0; c < 3; c++) { const T = exp(-(BR[c] * od[0] + BME * od[1] + BO[c] * od[2])), ss = BR[c] * q[0] + BM * q[1]; L2[c] += T * ss * tsun[c] * dt / (NA * NB * 4 * PI) * 4 * PI / (4 * PI); fms[c] += T * ss * dt / (NA * NB); }
-    }
-  }
-  return { Ts, PSI: [0, 1, 2].map((c) => L2[c] / (1 - min(fms[c], 0.9))) };
-};
-
 // shared WGSL
 const W_COMMON = /*wgsl*/`
 const PI = 3.14159265;
@@ -62,6 +32,7 @@ struct View {
   misc: vec4f, // 1 = drop TAA history, view kind (0 main, 1 mirror, 2 shadow), lod scale, wind on/off
   lodc: vec4f, // LOD reference point; w: 1 / the level's distance scale
   lodb: vec4f, // x: minimum LOD distance (baked maps on Medium/Low: never the finest)
+  santa: vec4f, // Father Christmas's sleigh: position, light (0 while away)
 }
 `;
 // full-screen triangle
@@ -251,74 +222,49 @@ fn carpet(c0: LA, p: vec2f, n: i32, sd: f32, ln: f32, wd: f32) -> LA {
 }
 ` + W_LEAF_CROWN + W_LEAF_WALL;
 
-// sky table (baked once: the sun never moves)
-// clear-sky radiance per unit sun illuminance: u = azimuth from the sun, v = elevation (denser near the horizon).
-// Single scattering marched, multiple from PSI.
-const W_SKYLUT = (a) => W_COMMON + W_FS + /*wgsl*/`
-const RG = ${ATM.RG}.; const RT = ${ATM.RT}.; const BR = vec3f(${ATM.BR}); const BM = ${ATM.BM}; const BME = ${ATM.BME}; const BO = vec3f(${ATM.BO});
-const PSI = vec3f(${a.PSI}); const SE = ${asin(SUN[1])};
-fn dens(p: vec3f) -> vec3f { let h = length(p) - RG; return vec3f(exp(-h / ${ATM.HR}.), exp(-h / ${ATM.HM}.), max(0., 1. - abs(h - 25000.) / 15000.)); }
-fn ext(d: vec3f) -> vec3f { return BR * d.x + vec3f(BME * d.y) + BO * d.z; }
-fn hit(p: vec3f, d: vec3f, r: f32, nearSide: bool) -> f32 { let b = dot(p, d); let q = b * b - dot(p, p) + r * r; if (q < 0.) { return -1.; } if (nearSide) { if (b > 0.) { return -1.; } return -b - sqrt(q); } return -b + sqrt(q); }
-fn odSun(p: vec3f, sd: vec3f) -> vec3f { let tm = hit(p, sd, RT, false); let dt = tm / 10.; var od = vec3f(0.); for (var i = 0; i < 10; i++) { od += dens(p + sd * (f32(i) + .5) * dt) * dt; } return od; }
-@fragment fn fs(@builtin(position) fc: vec4f) -> @location(0) vec4f {
-  let uv = fc.xy / vec2f(256., 128.);
-  let az = (uv.x - .5) * 2. * PI; let v = uv.y * 2. - 1.; let el = sign(v) * v * v * PI * .5;
-  let rd = vec3f(cos(el) * cos(az), sin(el), cos(el) * sin(az)); let sd = vec3f(cos(SE), sin(SE), 0.);
-  let ro = vec3f(0., RG + 30., 0.);
-  var tm = hit(ro, rd, RG, true); if (tm < 0.) { tm = hit(ro, rd, RT, false); }
-  let mu = dot(rd, sd); let pr = 3. / (16. * PI) * (1. + mu * mu);
-  let g = .8; let pm = 3. / (8. * PI) * (1. - g * g) * (1. + mu * mu) / ((2. + g * g) * pow(1. + g * g - 2. * g * mu, 1.5));
-  var od = vec3f(0.); var L = vec3f(0.); const N = 48.;
-  for (var i = 0.; i < N; i += 1.) {
-    let t0 = tm * sq(i / N); let t1 = tm * sq((i + 1.) / N); let dt = t1 - t0; let p = ro + rd * (t0 + t1) * .5; let d = dens(p);
-    od += d * dt * .5; let ts = exp(-ext(odSun(p, sd)));
-    L += exp(-ext(od)) * ((BR * d.x * pr + BM * d.y * pm) * ts + (BR * d.x + BM * d.y) * PSI) * dt;
-    od += d * dt * .5;
-  }
-  return vec4f(L, 1.);
-}
-`;
-// the sky as seen: table, sun disc, drifting clouds. Needs tSky, tNoiseA, sRep, view.
+// the winter night sky: a deep blue gradient, stars, the moon, drifting moonlit clouds. Needs tNoiseA, sRep, view.
+// view.sun is the moon here, view.sunc its light.
 const W_SKY = /*wgsl*/`
-const E0 = ${E0}.;
 fn skyLut(d: vec3f) -> vec3f {
-  let az = atan2(d.z, d.x) - atan2(view.sun.z, view.sun.x); let el = asin(clamp(d.y, -1., 1.));
-  let uv = vec2f(az / (2. * PI) + .5, clamp(.5 + .5 * sign(el) * sqrt(abs(el) / (PI * .5)), .004, .996));
-  // lifted towards the zenith (single scattering alone is too dark overhead)
-  var c = textureSampleLevel(tSky, sRep, uv, 0.).rgb * E0 * mix(1., 1.8, sat(d.y * 1.4) * (1. - ss(.5, .97, dot(d, view.sun.xyz))));
-  // pearl just above the horizon, warming to cream and gold (and higher) towards the low sun
-  let ts = ss(-.35, .95, dot(d.xz / max(length(d.xz), 1e-4), normalize(view.sun.xz)));
-  let l = lum(c); c = mix(c, vec3f(l) * mix(vec3f(1.03, 1., .99), vec3f(1.2, 1., .72), ts) * 1.12, mix(.8, .9, ts) * (1. - ss(0., mix(.16, .3, ts), abs(d.y))));
-  return c;
+  let y = max(d.y, 0.); let mu = sat(dot(d, view.sun.xyz));
+  var c = mix(vec3f(.016, .026, .07), vec3f(.052, .078, .165), exp(-y * 3.6));
+  c += vec3f(.05, .07, .115) * (pow(mu, 5.) * .55 + pow(mu, 40.) * .5);
+  return c + vec3f(.05, .026, .03) * exp(-y * 11.); // the glow of the town low down
 }
-// small cumulus on a flat layer 1.7 km up; lit sunward, grey-blue below
+// one star at most per cell of a grid on the direction, of varied colour and size, twinkling
+fn stars(d: vec3f) -> vec3f {
+  var o = vec3f(0.);
+  for (var k = 0; k < 2; k++) {
+    let q = d * select(58., 120., k == 1); let id = floor(q); let h = h22(id.xy + id.z * 37.7 + f32(k) * 11.); let h2 = h22(id.yz + id.x * 17.3 + 5.);
+    if (h.x < .72) { continue; }
+    let e = length(q - id - .5 - (vec3f(h.y, h2) - .5) * .5); let r = select(.1, .15, k == 1) * (.7 + .8 * h2.x);
+    let tw = .75 + .25 * sin(view.cam.w * (1.5 + 3. * h.y) + h2.y * 50.);
+    o += mix(vec3f(.7, .82, 1.), vec3f(1., .86, .66), h2.y) * ss(r, r * .3, e) * tw * (.25 + 2.2 * sq(sq(h2.x))) * select(1., .45, k == 1);
+  }
+  return o * ss(.02, .25, d.y);
+}
+// small thin clouds on a flat layer 1.7 km up, lit by the moon
 fn clouds(rd: vec3f, base: vec3f) -> vec3f {
   if (rd.y < .012) { return base; }
   let t = 1700. / (rd.y + .09); let p = rd.xz * t + view.cam.xz + vec2f(9., 4.) * view.cam.w;
   let q = p / 3400.;
-  let sh = textureSampleLevel(tNoiseA, sRep, q * .23 + .21, 0.).r;
   let n = textureSampleLevel(tNoiseA, sRep, q, 0.).r * .62 + textureSampleLevel(tNoiseA, sRep, q * 3.1 + .4, 0.).r * .38;
-  let cov = .63 - .11 * ss(.4, .62, sh);
-  // puffs: a firm edge eaten by finer noise
-  let dn = ss(cov, cov + .07, n - .05 * textureSampleLevel(tNoiseA, sRep, q * 9.7, 0.).a);
+  let dn = ss(.56, .72, n - .04 * textureSampleLevel(tNoiseA, sRep, q * 9.7, 0.).a);
   if (dn <= 0.) { return base; }
-  let sdir = normalize(view.sun.xz) * .016;
-  let n2 = textureSampleLevel(tNoiseA, sRep, q + sdir, 0.).r * .62 + textureSampleLevel(tNoiseA, sRep, (q + sdir) * 3.1 + .4, 0.).r * .38;
-  let lit = sat(.45 + (n - n2) * 14.) * (1. - .4 * dn) + .3;
-  let mu = dot(rd, view.sun.xyz);
-  let warm = view.sunc.rgb * (.13 + .5 * pow(sat(mu), 6.));
-  let cool = skyLut(vec3f(-view.sun.x, .9, -view.sun.z)) * 1.5;
-  let col = mix(cool, warm + cool * .6, lit);
-  let far = exp(-t / 26000.);
-  return mix(base, col, dn * .93 * far * ss(.012, .05, rd.y));
+  let mu = sat(dot(rd, view.sun.xyz));
+  let col = skyLut(rd) * 1.25 + view.sunc.rgb * (.018 + .1 * pow(mu, 14.));
+  return mix(base, col, dn * .62 * exp(-t / 26000.) * ss(.012, .08, rd.y));
 }
 fn sky(rd: vec3f, disc: bool) -> vec3f {
   var c = skyLut(rd);
   if (disc) {
-    // disc and a soft round glare, no rays
-    let mu = sat(dot(rd, view.sun.xyz));
-    c += min(view.sunc.rgb * 900., vec3f(260.)) * ss(.99996, .999975, mu) + view.sunc.rgb * (pow(mu, 9000.) * 2.5 + pow(mu, 1800.) * .25 + pow(mu, 250.) * .02);
+    // a big storybook moon with its seas, and a halo
+    let L = view.sun.xyz; let mu = dot(rd, L); let R = .047; let a = sqrt(max(2. - 2. * mu, 0.)) / R;
+    if (a > 1.) { c += stars(rd); }
+    let x = normalize(cross(vec3f(0., 1., 0.), L)); let uv = vec2f(dot(rd, x), dot(rd, cross(L, x))) / R;
+    let m = textureSampleLevel(tNoiseA, sRep, uv * .16 + .35, 2.).r; let g = textureSampleLevel(tNoiseA, sRep, uv * .5 + .1, 1.).g;
+    c = mix(c, vec3f(1.9, 1.78, 1.5) * (1. - .5 * ss(.46, .62, m)) * (.88 + .3 * g) * (1. - .25 * a * a), ss(1.02, .97, a));
+    c += vec3f(.3, .33, .36) * exp(-max(a - 1., 0.) * 1.1) * .45 * step(1., a);
   }
   return clouds(rd, c);
 }
@@ -351,7 +297,7 @@ fn ham(i: u32, n: u32) -> vec2f { return vec2f(f32(i) / f32(n), f32(reverseBits(
   if (mode == 0u) {
     // below the horizon: sunlit stone, gardens and water, so undersides get a warm-aqua bounce
     let up = skyLut(vec3f(0., 1., 0.)) + skyLut(normalize(vec3f(-view.sun.z, .5, view.sun.x)));
-    let gnd = vec3f(.36, .40, .37) * (view.sunc.rgb * view.sun.y + up * PI * .5) / PI;
+    let gnd = vec3f(.6, .66, .74) * (view.sunc.rgb * view.sun.y + up * PI * .5) / PI;
     let s = sky(vec3f(N.x, max(N.y, .0), N.z), false);
     return vec4f(mix(gnd, s, ss(-.06, .01, N.y)), 1.);
   }
