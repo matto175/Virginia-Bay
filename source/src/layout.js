@@ -182,7 +182,7 @@ const POSES = [
   [215, 34, 285, 0, 22, 0],
   [-869.4, 18.3, 139.7, -1092.4, -22, -61],
   [4.6, 12.3, 170, -0.4, 14.6, 146], // 7: il girotondo davanti al presepe, il grande albero dietro
-  [-28, 13.4, 285, -22, 11.6, 270], // 8: i cavalli nel quartiere dei giardini (aggiunta)
+  [-22, 13.5, 279, -26, 11.2, 258], // 8: i cavalli nel quartiere dei giardini (aggiunta)
   [-0.1, 12.0, 151.3, 0.05, 11.05, 146.4], // 9: il presepe da vicino
 ];
 // 60 s path: position + look-at every 2.5 s on one Catmull-Rom spline (<= 150 m and ~80 degrees between points)
