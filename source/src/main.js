@@ -4,7 +4,7 @@ const canvas = $('c'), info = $('i'), body = document.body;
 let dead = false; // the graphics device was lost
 const say = (m, to) => { if (!dead) $('s').textContent = m; $('b').style.transform = `scaleX(${to})`; return new Promise((r) => setTimeout(r, AUTO ? 0 : 40)); };
 // the adapter was chosen in quality.js
-if (!adapter.features.has('indirect-first-instance')) fail('This graphics adapter lacks a WebGPU feature the scene needs (indirect-first-instance).');
+if (!adapter.features.has('indirect-first-instance')) fail('La grafica di questo dispositivo non basta per aprire la città. Prova con un altro telefono, tablet o computer.');
 const hasTS = adapter.features.has('timestamp-query');
 const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query', 'indirect-first-instance'] : ['indirect-first-instance'] });
 window.__info = `${adapter.info.vendor} · ${adapter.info.architecture} · ${adapter.info.description}${adapter.info.isFallbackAdapter ? ' · FALLBACK (software)' : ''} · ${LVN[LV]}`;
@@ -13,9 +13,9 @@ device.addEventListener('uncapturederror', (e) => console.error('GPU: ' + e.erro
 // why it may get no adapter (cleared once a load survives)
 device.lost.then((l) => {
   if (l.reason === 'destroyed') return; // the page is closing
-  console.error(`device lost while "${$('s').textContent}": ${l.message}`); keep('atlantisLost', 1);
-  if (LV < 2 && !AUTO && !QP.has('lv')) { keep('atlantis', LV + 1); location.reload(); }
-  dead = true; body.className = 'l e'; $('s').textContent = 'The graphics device was lost. Reload the page to try again, or restart the browser if that fails.';
+  console.error(`device lost while "${$('s').textContent}": ${l.message}`); keep('vbNataleLost', 1);
+  if (LV < 2 && !AUTO && !QP.has('lv')) { keep('vbNatale', LV + 1); location.reload(); }
+  dead = true; body.className = 'l e'; $('s').textContent = 'La grafica si è interrotta. Ricarica la pagina; se non basta, chiudi e riapri il browser.';
 });
 const ctx = canvas.getContext('webgpu'), FMT = navigator.gpu.getPreferredCanvasFormat();
 const Q = device.queue, HDR = 'rgba16float', DEPTH = 'depth32float';
@@ -139,8 +139,8 @@ const cubeView = (t, o = {}) => t.createView({ dimension: 'cube', ...o });
 
 // the world: meshes, instances, levels of detail
 await say('Costruisco la città…', 0.2);
-keep('atlantisLoad', 1);
-addEventListener('pagehide', () => keep('atlantisLoad', ''));
+keep('vbNataleLoad', 1);
+addEventListener('pagehide', () => keep('vbNataleLoad', ''));
 const Wd = buildWorld();
 landY = Wd.ground; setHard(Wd.hard); // collision ground: the terrain as this level draws it near the camera; and the buildings
 await say('Pianto i giardini…', 0.7);
@@ -538,7 +538,7 @@ function tune() {
   pix = to < top ? to : 1e9; // no limit at full resolution, so a larger window is followed
   dynOn = hasTS && (to < top || a > 17.6);
   dynN = dynT = dynMax = dynG = dynGN = 0;
-  if (to !== was) { keep('atlantis', [LV, to < top ? to | 0 : '']); resize(); }
+  if (to !== was) { keep('vbNatale', [LV, to < top ? to | 0 : '']); resize(); }
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -612,7 +612,7 @@ const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ u
 const mouse = (e) => {
   if (menu) return;
   if (PM) { // the games: where the pointer is, a click on the board
-    if (e.pointerType === 'mouse') mB = e.buttons & 3; mx = e.clientX; my = e.clientY; if (rot.matches) { mx = e.clientY; my = innerHeight - e.clientX; }
+    if (e.pointerType === 'mouse') mB = e.buttons & 3; mx = e.clientX; my = e.clientY; if (rot.matches) { mx = e.clientY; my = innerWidth - e.clientX; }
     if (e.type === 'pointerdown' && PM === TRIS) { if (G3.over && G3.wait > 1e8) new3(3 - G3.first); else if (mine3()) { const k = cellAt(mx, my); if (k >= 0) put3(k); } } return;
   }
   if (e.pointerType !== 'mouse') return;
@@ -665,11 +665,11 @@ $('d').onclick = () => {
 $('o').onclick = () => ui(true);
 document.addEventListener('pointerlockchange', () => { mB = 0; if (!mob && !menu) { ui(false); if (document.pointerLockElement) tell('Mouse catturato: sinistro avanti, destro indietro, V o Esc per liberarlo', 5); } });
 // detail buttons: the current level is lit, the others reload with theirs
-$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.atlantis = 2 - i; } catch {} location.href = location.href.replace(/[?&]lv=\d/, ''); }; });
+$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.vbNatale = 2 - i; } catch {} location.href = location.href.replace(/[?&]lv=\d/, ''); }; });
 
 // draw the first frames and wait for the GPU (pipelines compile on first use) before revealing
 lookAt(...POSES[6]); // Virginia Bay opens on viewpoint 7, the girotondo, so the children are the first thing seen
 await say('Faccio entrare la luce…', 1);
 render(); await Q.onSubmittedWorkDone();
-setTimeout(() => { keep('atlantisLoad', ''); keep('atlantisLost', ''); }, 15e3); // the load counts as survived after 15 s
+setTimeout(() => { keep('vbNataleLoad', ''); keep('vbNataleLost', ''); }, 15e3); // the load counts as survived after 15 s
 if (!AUTO) { ui(true); requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); }); } else { body.className = 'g'; window.__ready = true; }

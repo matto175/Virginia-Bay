@@ -1,11 +1,18 @@
 <!doctype html>
-<html lang=en>
+<html lang=it>
 <head>
 <meta charset=utf-8>
 <title>Virginia Bay di Natale</title>
 <!-- Based on Atlantis by Maksymilian Dendura (github.com/Noniv/atlantis), MIT License. Modified as "Virginia Bay": purple interface, Italian text, children playing, animals, viewpoints 7-9. Christmas edition: winter night, snow, great tree, crib, Father Christmas. -->
 <meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=theme-color content=#0b1733>
+<meta name=description content="Una città di Natale da esplorare in volo: i Re Magi, Babbo Natale, il tris e la tombola.">
+<meta property=og:title content="Virginia Bay di Natale">
+<meta property=og:description content="Una città di Natale da esplorare in volo: i Re Magi, Babbo Natale, il tris e la tombola.">
+<meta property=og:type content=website>
+<meta property=og:url content=https://matto175.github.io/Virginia-Bay/natale/>
+<meta property=og:image content=https://matto175.github.io/Virginia-Bay/natale/anteprima.jpg>
+<meta name=twitter:card content=summary_large_image>
 <style>
 /* The class on <body> is the state of the page: l = loading, m = menu, g = in the scene (g p while the mouse is captured),
    l e = failed to start. Palette: marble #f2eadb, gold #e8bd5a, night blue #0b1733 */
@@ -121,7 +128,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 #ar { width: 3.4em; height: 3.4em; fill: #ffd766; stroke: #0b1733; stroke-width: 1.2; }
 canvas.c { cursor: pointer; } canvas.d { cursor: default; }
 /* the tombola */
-#t { position: absolute; inset: 0; display: none; place-items: center; overflow: auto; background: #0b1733b8; z-index: 2; }
+#t { position: absolute; inset: 0; display: none; place-items: safe center; overflow: auto; background: #0b1733b8; z-index: 2; }
 #t input, #t select { font: inherit; padding: .45em .6em; border: 2px solid #e8bd5a; border-radius: .2em; background: #0b1733; color: #f2eadb; min-width: 0; }
 #t input[type=checkbox] { width: 1.2em; height: 1.2em; accent-color: #d8323a; vertical-align: -.2em; }
 .set { display: grid; gap: .8em; width: min(34em, 90vw); padding: 1.8em; clip-path: var(--cut); background: #0b1733f2; box-shadow: inset 0 0 0 2px #e8bd5a; }
@@ -140,6 +147,16 @@ canvas.c { cursor: pointer; } canvas.d { cursor: default; }
 .card > * { display: grid; place-items: center; height: 1.9em; background: #efe2c4; color: #0b1733; font-style: normal; font-weight: 700; border-radius: 0; }
 .card .n { background: #fffaf0; } .card .hot { background: #ffd766; } .card .on { background: radial-gradient(circle, #d8323a 58%, #fffaf0 62%); color: #fff; }
 .board { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; } .board i { display: grid; place-items: center; height: 1.7em; font-style: normal; font-size: .85em; background: #0b1733cc; color: #f2eadb99; } .board .on { background: #e8bd5a; color: #0b1733; } .board .now { background: #d8323a; color: #fff; }
+/* low screens (phones, also held upright, when the page is turned): the panel goes to the left, out of the game's way */
+@media (max-height: 520px) {
+  .y #y.m2, .y #y.m3 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+  .m2 div, .m3 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .y #y.m2, .y #y.m3 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+  .m2 div, .m3 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
+}
+@media (pointer: coarse) { #y0 span { display: none; } .game { padding-top: 3.4em; } }
 @media (max-width: 760px) { .board { grid-template-columns: repeat(15, 1fr); } }
 #n {
   position: absolute; left: 50%; top: 9%; max-width: 86%; transform: translateX(-50%); text-align: center; text-wrap: balance; pointer-events: none;
@@ -203,7 +220,7 @@ canvas.c { cursor: pointer; } canvas.d { cursor: default; }
   <p id=y1 role=status></p>
   <p id=y2></p>
   <div id=y3></div>
-  <button id=y0>Esci dal gioco (Esc)</button>
+  <button id=y0>Esci dal gioco<span> (Esc)</span></button>
 </div>
 <p id=n role=status></p>
 <pre id=i></pre>

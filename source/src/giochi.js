@@ -50,7 +50,7 @@ function moveTables(dt, t) {
 const kB = new Uint32Array(1), kidDo = (t, i, reach, joy) => { kB[0] = rgb(0.13 + i * 0.27, joy, reach, 5 / 255); Q.writeBuffer(bInst, (t.kids + i) * 48 + 32, kB); };
 // the cell under the pointer: the camera's ray meets the table top
 function cellAt(px, py) {
-  const U = UB[V_MAIN], b = canvas.getBoundingClientRect(), u = (px / innerWidth * 2 - 1) * U[O_RIGHT + 3], v = (1 - py / innerHeight * 2) * TANH, d = [0, 1, 2].map((i) => U[O_FWD + i] + U[O_RIGHT + i] * u + U[O_UP + i] * v), h = LAND + T_TOP + 0.05, k = (h - F[CY]) / d[1], t = TABLES[0]; if (!(k > 0)) return -1;
+  const U = UB[V_MAIN], u = (px / canvas.offsetWidth * 2 - 1) * U[O_RIGHT + 3], v = (1 - py / canvas.offsetHeight * 2) * TANH, d = [0, 1, 2].map((i) => U[O_FWD + i] + U[O_RIGHT + i] * u + U[O_UP + i] * v), h = LAND + T_TOP + 0.05, k = (h - F[CY]) / d[1], t = TABLES[0]; if (!(k > 0)) return -1;
   const X = F[CX] + d[0] * k - t.x, Z = F[CZ] + d[2] * k - t.z, x = X * cos(t.yaw) - Z * sin(t.yaw), z = X * sin(t.yaw) + Z * cos(t.yaw), i = round(x / T_CELL) + 1, j = round(z / T_CELL) + 1; return i < 0 || i > 2 || j < 0 || j > 2 ? -1 : j * 3 + i;
 }
 const mine3 = () => !G3.over && (G3.mode === 'two' || G3.turn === 1);
@@ -118,7 +118,7 @@ const nextChapter = () => { skipChapter(F[TIME]); shotI = 0; shotT = 0; shotCut 
 const hit = () => { if (!DR.done) { tell(['Bravissima!', 'Centro!', 'Dono consegnato!', 'Giù dal camino!'][DR.n % 4], 1.8); return; } const s = round(DR.clock), old = +store('vbSlitta') || 0, rec = !old || s < old; if (rec) store('vbSlitta', s); tell(`Tutti i doni consegnati in ${clockOf(s)}!${rec ? ' È il tuo record!' : ''}`, 9); chime([0, 4, 7, 12, 16, 19, 24], 0.13); };
 const clockOf = (s) => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`;
 function leave() {
-  const m = PM; if (!m) return; PM = FREE; body.classList.remove('y'); release(); F[VX] = F[VY] = F[VZ] = 0; canvas.className = '';
+  const m = PM; if (!m) return; PM = FREE; body.classList.remove('y'); release(); mdx = mdy = lkx = lky = l2x = l2y = 0; F[VX] = F[VY] = F[VZ] = 0; canvas.className = '';
   if (m === SLEIGH) stopDrive(); if (m === TRIS) { G3.mode = 'auto'; G3.over = 1; G3.wait = 2; } if (m === TOMB) { TB.on = false; TB.auto = 0; $('t').style.display = 'none'; $('t').textContent = ''; try { speechSynthesis.cancel(); } catch {} }
   if (m === SLEIGH && F[CY] > 60) F[PIT] = -0.25;
 }

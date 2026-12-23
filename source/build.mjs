@@ -15,7 +15,7 @@ if (dev) FILES.push('dev.js');
 let js = FILES.map((f) => readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');
 const tpl = readFileSync(path.join(here, 'template.html'), 'utf8');
 // everything runs inside one async function; startup errors are shown on screen
-const wrap = (body) => `(async()=>{${body}\n})().catch(e=>{console.error(e);window.__err=e.message;document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Failed to start: ')+e.message});`;
+const wrap = (body) => `(async()=>{${body}\n})().catch(e=>{console.error(e);window.__err=e.message;document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Non riesco ad avviare la città: ')+e.message});`;
 
 // The minified script is deflated and stored 7 bits a character in a template literal; a small loader rebuilds the
 // bytes, inflates them with the browser's DecompressionStream and runs the result as a script. The 6 values that
@@ -30,7 +30,7 @@ function pack(code) {
   if (k) put((a << (7 - k)) & 127);
   return `(async()=>{const s=\`${s}\`,n=${z.length},b=new Uint8Array(n);for(let i=0,j=0,a=0,k=0;j<n;i++){a=a<<7|s.charCodeAt(i)&127;k+=7;if(k>7){k-=8;b[j++]=a>>k;a&=(1<<k)-1}}` +
     `const e=document.createElement("script");e.text=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();document.body.append(e)})()` +
-    `.catch(e=>{document.body.className="l e";document.getElementById("s").textContent="Failed to start: "+e.message})`;
+    `.catch(e=>{document.body.className="l e";document.getElementById("s").textContent="Non riesco ad avviare la città: "+e.message})`;
 }
 
 let html;
