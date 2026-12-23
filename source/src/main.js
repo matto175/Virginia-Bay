@@ -631,7 +631,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // Father Christmas: the red button or B; he answers when he passes. Speech only with a voice installed on this device
 const bell = $('x'), note = $('n'); let noteT = 0;
 const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
-function call() { if (PM) leave(); const up = sT >= 0; callSanta(); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); sleighSong(); }
+function call() { if (PM) leave(); const up = sT >= 0; callSanta(); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); }
 $('xg').onclick = () => { $('xg').blur(); play(SLEIGH); }; $('xr').onclick = () => { $('xr').blur(); play(KINGS_); }; $('xt').onclick = () => { $('xt').blur(); play(TRIS); }; $('xo').onclick = () => { $('xo').blur(); play(TOMB); }; $('y0').onclick = () => { $('y0').blur(); leave(); };
 function greet() {
   tell('Oh oh oh! Buon Natale, Virginia!', 7);

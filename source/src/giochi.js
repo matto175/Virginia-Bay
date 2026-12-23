@@ -107,7 +107,7 @@ function play(m) {
   if (PM === m) { if (m === KINGS_) nextChapter(); return; }
   if (PM) leave(); if (document.pointerLockElement) document.exitPointerLock(); release(); PM = m; canvas.className = ''; body.classList.add('y'); $('y1').textContent = $('y2').textContent = ''; $('ar').style.display = m === SLEIGH ? '' : 'none'; btns([]); $('y').className = 'm' + m; note.className = '';
   if (m === KINGS_) { shotI = 0; shotT = 0; shotCut = true; chap = -1; btns([['Prossima tappa', nextChapter]]); }
-  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; sleighSong(); tell(mob ? 'Fai scorrere il dito per guidare: attraversa gli anelli d’oro!' : 'Sposta il mouse per guidare: attraversa gli anelli d’oro!', 6); }
+  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Fai scorrere il dito per guidare: attraversa gli anelli d’oro!' : 'Sposta il mouse per guidare: attraversa gli anelli d’oro!', 6); }
   if (m === TRIS) { G3.mode = 'cpu'; G3.score = [0, 0, 0]; new3(); trisBtns(); }
   if (m === TOMB) { $('t').style.display = 'grid'; tombSetup(); }
   shotT = 0;
@@ -129,7 +129,7 @@ function playFrame(dt) {
   else if (PM === SLEIGH) {
     const D = DR, dz = (v) => { const a = abs(v) - 0.07; return a <= 0 ? 0 : min(1, a * 1.5) * Math.sign(v); }; let tx, ty;
     if (tN > 0) { const s = 4 / min(innerWidth, innerHeight); tx = clamp((tx_() - tx0) * s, -1, 1); ty = -clamp((ty_() - ty0) * s, -1, 1); } else if (mob) tx = ty = 0; else { tx = dz(mx / innerWidth * 2 - 1); ty = -dz(my / innerHeight * 2 - 1); }
-    if (kr || kl) tx = kr - kl; if (kf || kb || ku || kd) ty = clamp(kf + ku - kb - kd, -1, 1); D.tx = tx; D.ty = ty; D.boost = ks || mB & 1 || tN > 1 ? 1 : 0; sleighSong();
+    if (kr || kl) tx = kr - kl; if (kf || kb || ku || kd) ty = clamp(kf + ku - kb - kd, -1, 1); D.tx = tx; D.ty = ty; D.boost = ks || mB & 1 || tN > 1 ? 1 : 0;
     $('y1').textContent = D.done ? `Tutti i ${D.goals.length} doni consegnati in ${clockOf(D.clock)}` : `Doni consegnati ${D.n} di ${D.goals.length}`; const b = +store('vbSlitta') || 0; $('y2').textContent = D.done ? 'Vola dove vuoi, o ricomincia' : `Tempo ${clockOf(D.clock)}${b ? ` · Record ${clockOf(b)}` : ''} · ${round(D.dist / 5) * 5 || 5} m${D.up > 12 ? ', più in alto' : D.up < -12 ? ', più in basso' : ''}`;
     $('ar').style.transform = `rotate(${-(D.dir || 0) / DEG}deg)`; $('ar').style.visibility = D.done ? 'hidden' : '';
   }
