@@ -511,6 +511,7 @@ function render() {
 const render0 = render; // dev.js wraps `render`
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, menu = true;
 let solid = !QP.has('noclip'); // key C
+let mB = 0, mx0 = 0, my0 = 0, mx = 0, my = 0; // mouse: buttons held on the scene (1 left, 2 right), where the left went down, where it is
 let tId = -1, tN = 0, tx = 0, ty = 0, tx0 = 0, ty0 = 0; // touch: steering finger id, fingers down, its position and where it went down
 // flying speed: wheel scales it ~15% a step (0.25-50 m/s, Shift x8 too); middle button resets to 12.5 m/s
 let spd = clamp(+QP.get('spd') || 1, 0.02, 4);
@@ -554,13 +555,18 @@ function frame(now) {
     jx = jx > 1 ? 1 : jx < -1 ? -1 : jx; jy = jy > 1 ? 1 : jy < -1 ? -1 : jy;
     lkx += jx * 1.5 * dt; lky += jy * dt;
   }
+  // mouse held down: the same, with a small dead zone so that a steady hand flies straight
+  if (mB & 1 && !document.pointerLockElement) {
+    const tr = 3 / min(innerWidth, innerHeight), dz = (v) => { const a = abs(v) - 0.08; return a <= 0 ? 0 : (a > 1 ? 1 : a) * Math.sign(v); };
+    lkx += dz((mx - mx0) * tr) * 1.5 * dt; lky += dz((my - my0) * tr) * dt;
+  }
   // mouse look through two cascaded low-pass stages; velocity eases towards the keys
   const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
   const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
   // one finger flies forward, a second flies fast
-  const sp = (ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = kf - kb + (tN > 0 ? 1 : 0), mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+  const sp = (ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = clamp(kf + (tN > 0 || mB & 1 ? 1 : 0), 0, 1) - (kb || (mB & 2 && document.pointerLockElement) ? 1 : 0), mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
   const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
   let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
   const rad = sqrt(x * x + z * z); if (rad > 6000) { x *= 6000 / rad; z *= 6000 / rad; }
@@ -586,17 +592,34 @@ const key = (e, v) => {
       if (e.code === 'KeyH') { hud = !hud; tsOn = hud && hasTS; info.textContent = ''; }
       else if (e.code === 'KeyC') solid = !solid;
       else if (e.code === 'KeyB') call();
+      else if (e.code === 'KeyV') { if (document.pointerLockElement) document.exitPointerLock(); else capture(); }
+      else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit9') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
     }
   }
 };
 addEventListener('keydown', (e) => { if (!menu || e.code === 'KeyH') key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; };
+const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = mB = 0; };
 addEventListener('blur', release);
 const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
-addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });
-// Father Christmas: the button (touch) or B; he answers when he passes. Speech only with a voice installed on this device
+// mouse, pointer free so that the buttons on the scene can be clicked: hold left to fly and slide to steer, hold right to
+// look around on the spot. V captures the pointer instead: it looks by itself, left flies forward, right backward
+const mouse = (e) => {
+  if (e.pointerType !== 'mouse' || menu) return;
+  const lock = document.pointerLockElement === canvas, was = mB;
+  if (e.type === 'pointerdown') { if (!lock) canvas.setPointerCapture(e.pointerId); mB = e.buttons & 3; mx = e.clientX; my = e.clientY; }
+  else if (e.type === 'pointermove') { if (mB && !lock) mB = e.buttons & 3; } else mB = e.buttons & 3;
+  if (mB & 1 && !(was & 1)) { mx0 = e.clientX; my0 = e.clientY; }
+  if (lock) { if (e.type === 'pointermove') { mdx += e.movementX; mdy += e.movementY; } }
+  else if (was && mB) { mdx += e.clientX - mx; mdy += e.clientY - my; }
+  mx = e.clientX; my = e.clientY; canvas.className = mB ? 'h' : '';
+};
+for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(n, mouse);
+// captured, some moves report no buttons, and a second button gives no pointerdown: the mouse events count them
+for (const n of ['mousedown', 'mouseup']) canvas.addEventListener(n, (e) => { if (!menu && document.pointerLockElement === canvas) mB = e.buttons & 3; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// Father Christmas: the red button or B; he answers when he passes. Speech only with a voice installed on this device
 const bell = $('x'), note = $('n'); let noteT = 0;
 const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
 function call() { if (!callSanta()) { tell('Babbo Natale è già in volo: guarda il cielo!', 3); return; } tell('Senti i campanelli? Guarda il cielo davanti a te…', 5); sleighSong(); }
@@ -621,15 +644,16 @@ const touch = (e) => {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
 
 // the scene keeps rendering, blurred, behind the menu
-const ui = (m) => { if (dead) return; menu = m; body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) release(); };
+const ui = (m) => { if (dead) return; menu = m; body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } };
+let told = false;
 $('d').onclick = () => {
   ui(false); $('d').textContent = 'Riprendi';
   // phones: full screen and landscape; if refused the style sheet still rotates the page
-  if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0); else capture();
+  if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
+  else { $('d').blur(); if (!told) { told = true; tell('Tieni premuto il mouse per volare, spostalo per girare', 7); } }
 };
 $('o').onclick = () => ui(true);
-canvas.addEventListener('click', capture);
-document.addEventListener('pointerlockchange', () => { if (!mob) ui(!document.pointerLockElement); });
+document.addEventListener('pointerlockchange', () => { mB = 0; if (!mob && !menu) { ui(false); if (document.pointerLockElement) tell('Mouse catturato: sinistro avanti, destro indietro, V o Esc per liberarlo', 5); } });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.atlantis = 2 - i; } catch {} location.href = location.href.replace(/[?&]lv=\d/, ''); }; });
 
