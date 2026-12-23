@@ -10,6 +10,11 @@ const SPOKES = [0, 1, 2, 3, 4, 5].map((k) => PI / 2 + k * PI / 3); // south firs
 const TOWERS = [0, 1, 2, 3, 4, 5].map((k) => k * PI / 3); // east first
 const TOWER_R = 190, SPOKE_W = 7; // tower distance from centre; half width of a spoke
 const PT = [[58, 40], [70.5, 30], [85, 20]]; // podium tiers: outer radius, top height
+// the desert on the eastern shelf, where the Wise Men set out (mirrored in sh_base.js), and their way to the crib:
+// points [x, z] through the dunes, round the harbour's upper street, up the south avenue on its east side
+const desertAt = (x, z) => { if (x < 0) return 0; const a = atan2(z, x) / DEG, r = hypot(x, z); return sstep(-27, -15, a) * (1 - sstep(33, 42, a)) * sstep(452, 520, r); };
+const WAY = [[-4, 742], [3, 700], [8, 640], [16, 612], [23, 575], [30, 520], [36, 474], [41, 448], [46, 441.6], ...Array.from({ length: 11 }, (_, i) => [50 + i * 3.6, 441.6])].map(([a, r]) => [r * cos(a * DEG), r * sin(a * DEG)]).concat([[13, 440.5], [5.6, 434], [4.8, 424], [4.8, 400], [4.8, 300], [4.8, 200], [4.8, 157]]);
+const wayDist = (x, z) => { let d = 1e9; for (let i = 0; i < 9; i++) { const [ax, az] = WAY[i], [bx, bz] = WAY[i + 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); d = min(d, hypot(x - ax - dx * t, z - az - dz * t)); } return d; };
 const angd = (a, b) => { let d = (a - b) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
 const bump = (x) => (abs(x) < 1 ? cos(x * PI / 2) ** 2 : 0);
 // mountains: an arc from north-north-west to east-north-east; the west stays open sea so no ridge hides the low sun
@@ -72,6 +77,12 @@ const landH = (x, z, r, ro, rc, north, dC) => {
   // terraced fields along the contours of gentle slopes
   const terr = sstep(40, 120, r - ro) * (1 - sstep(700, 1000, r) * north);
   const st = h / 1.5, sf = st - floor(st); h = mix(h, (floor(st) + sstep(0.72, 0.96, sf)) * 1.5, terr * 0.85);
+  // dunes: long crests across the wind, steeper on the lee side; the caravan's way runs between them
+  const de = desertAt(x, z);
+  if (de > 0) {
+    const u = (x * 0.83 + z * 0.55) / 74 + (fbm(x / 130 + 3, z / 130 + 1, 2) - 0.5) * 2.4, f = u - floor(u), sh = f < 0.68 ? sstep(0, 0.68, f) : 1 - sstep(0.68, 1, f), H = 5 + 9 * fbm(x / 150 + 8, z / 150 + 4, 2);
+    h = mix(h, LAND + 2.5 + 3 * (fbm(x / 210 + 1, z / 210 + 2, 2) - 0.5) + H * sh * (0.12 + 0.88 * sstep(9, 38, wayDist(x, z))), de * sstep(20, 110, dC));
+  }
   // mountains: ridged limestone falling to the sea over a kilometre or more; crags only where a patchy noise allows
   const ms = sstep(40, 1300, dC), mk = north * sstep(1250, 2700, r) * (0.75 + 0.5 * fbm(x / 900 + 9, z / 900 + 2, 2)) * ms * (0.3 + 0.7 * ms);
   if (mk > 0) {
@@ -163,7 +174,7 @@ const parcelUse = (b, s) => {
   const key = b * 4096 + s; let p = parcels.get(key);
   if (!p) {
     const [x, z] = parcelPt(b + 0.5, s + 0.5, b), r = hypot(x, z), t = atan2(z, x), id = h2(b * 31 + 5, s), d = coastT(t) - r;
-    const farm = b >= 0 && d > 60 && abs(angd(t, PI / 2)) > 50 * DEG && riverDist(x, z) > 45 && woodAt(x, z) < 0.6 && fbm(x / 170 + 4, z / 170 + 8, 3) + 0.25 * (1 - sstep(500, 900, r)) > 0.4;
+    const farm = desertAt(x, z) < 0.05 && b >= 0 && d > 60 && abs(angd(t, PI / 2)) > 50 * DEG && riverDist(x, z) > 45 && woodAt(x, z) < 0.6 && fbm(x / 170 + 4, z / 170 + 8, 3) + 0.25 * (1 - sstep(500, 900, r)) > 0.4;
     parcels.set(key, p = { kind: farm ? PKIND[floor(h2(s * 17 + 3, b * 7 + 1) * 10)] : 0, id, x, z, farm });
   }
   return p;

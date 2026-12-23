@@ -1,6 +1,6 @@
 // shaders 2/4: instancing, GPU culling, materials (G-buffer) and shadow casters
 // material ids, shared by mesh generators and shaders
-const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, ANIMAL: 19, GLOW: 20, PAINT: 21, REIN: 22, LEAF: 32 };
+const M = { MARBLE: 0, PAVE: 1, PLASTER: 2, GOLD: 3, QUAY: 4, FLOOR: 5, WINDOW: 6, BARK: 7, ALLOY: 8, TRIM: 9, TERRAIN: 10, CORE: 11, TERRACE: 12, GROUND: 13, STEP: 14, ROCK: 15, FALL: 16, SEA: 17, KID: 18, ANIMAL: 19, GLOW: 20, PAINT: 21, REIN: 22, RIG: 23, LEAF: 32 };
 // leaf atlas tiles (material = M.LEAF + tile): crowns, then vines (TRAIL fringe, VLEAF / VBLOSSOM carpets)
 const LT = { OLIVE: 0, BROAD: 1, PINE: 2, CYPRESS: 3, BLOSSOM: 4, HYDRANGEA: 5, TRAIL: 6, LAVENDER: 7, VLEAF: 8, VBLOSSOM: 9 };
 
@@ -199,6 +199,50 @@ fn reinPose(p: vec3f, n: vec3f, part: u32) -> KP {
   if (part == 5u) { let pv = vec3f(.34, 1.42, -.12); let a = .28 * sin(T * 6.) - .12; return KP(pv + rotZ(p - pv, a), rotZ(n, a)); }
   return KP(p, n);
 }
+// figures of sdf.js (M.RIG). The instance tint says what they are doing: a = kind, r = phase, g = how much they walk,
+// b = how far a seated child reaches. Vertices carry a bone and how far it pulls them, so limbs bend softly.
+// kinds: 0 still, 1 person, 2 camel, 3 flying reindeer, 4 Father Christmas, 5 seated child, 6 donkey, 7 sheep
+const RIGD = array<vec4f, 4>(vec4f(1.5, .63, -.66, .92), vec4f(.98, .38, -.42, .56), vec4f(.88, .36, -.38, .48), vec4f(.42, .22, -.23, .24)); // hip height, fore and hind legs, knee height
+const RIGM = array<vec4f, 4>(vec4f(6.6, .34, .62, .05), vec4f(8.5, .8, 1.1, .05), vec4f(9.6, .36, .7, .06), vec4f(13., .42, .6, .05)); // steps rad/s, swing, knee bend, nod
+fn turnY(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
+fn rigPose(p0: vec3f, n0: vec3f, ec: f32, tint: vec4f) -> KP {
+  let e = u32(ec * 255. + .5); let bone = e >> 4u; let w = f32(e & 15u) / 15.; let kind = u32(tint.a * 255. + .5);
+  let T = view.cam.w * view.misc.w; let f0 = tint.r * 6.2831853; let g = tint.g; var p = p0; var n = n0;
+  if (kind == 0u) { return KP(p, n); }
+  if (bone == 12u || (bone == 6u && kind != 2u && kind != 3u && kind < 6u)) { // heads look about, now and then
+    let a = w * (.3 * sin(T * .43 + f0) * ss(-.2, .5, sin(T * .27 + f0 * 2.)) ) * (1. - .6 * g); p = turnY(p, a); n = turnY(n, a);
+  }
+  if (bone == 11u) { p.z -= w * w * (.05 + .04 * sin(T * 3.1 + f0 + p.x * 4.)) * g; }
+  if (kind == 2u || kind == 3u || kind >= 6u) {
+    let k = select(select(kind - 4u, 1u, kind == 3u), 0u, kind == 2u); let D = RIGD[k]; let Q = RIGM[k]; let go = select(g, 1., kind == 3u); let ph = T * Q.x + f0;
+    if (bone >= 1u && bone <= 8u) {
+      let i = (bone - 1u) & 3u; let hind = i > 1u; let right = (i & 1u) == 1u;
+      // camels pace (both legs of a side together), the others step diagonally, reindeer bound
+      var o = select(0., 3.14159, right) + select(.7, 0., hind);
+      if (kind >= 6u) { o = select(0., 3.14159, right != hind); } if (kind == 3u) { o = select(0., 2.5, hind) + select(0., .5, right); }
+      let a = Q.y * sin(ph + o) * go + select(0., select(-.3, .25, hind), kind == 3u); let b = Q.z * max(0., cos(ph + o)) * go + select(0., select(.5, .2, hind), kind == 3u);
+      let hz = select(D.y, D.z, hind); let pv = vec3f(0., D.x, hz);
+      if (bone > 4u) { let kv = vec3f(0., D.w, hz); p = kv + rotX(p - kv, b * w); n = rotX(n, b * w); p = pv + rotX(p - pv, a); n = rotX(n, a); }
+      else { p = pv + rotX(p - pv, a * w); n = rotX(n, a * w); }
+    }
+    if (bone == 9u) { let pv = vec3f(0., D.x, D.y); let a = w * (Q.w * sin(ph * 2. + 1.) * go + .03 * sin(T * .7 + f0)); p = pv + rotX(p - pv, a); n = rotX(n, a); }
+    if (bone == 10u) { p.x += w * .12 * sin(T * 2.3 + f0); }
+    let r = select(.02, .035, k == 0u) * go; p.y += r * sin(ph * 2.); let pv = vec3f(0., D.x, 0.); p = pv + rotX(p - pv, r * .6 * sin(ph * 2. + .8)); p.x += r * .8 * sin(ph) * p.y / D.x;
+  } else if (kind == 1u) {
+    let ph = T * 8.4 + f0; let side = clamp(p.x / .12, -1., 1.); let a = .4 * sin(ph) * g;
+    if (bone == 1u || bone == 2u) { let sx = select(-1., 1., bone == 1u); let pv = vec3f(sx * .16, 1.36, 0.); let b = w * (-.75 * a * sx + .03 * sin(T * 1.1 + f0)); p = pv + rotX(p - pv, b); n = rotX(n, b); }
+    if (bone == 3u || bone == 4u) { let sx = select(-1., 1., bone == 3u); let pv = vec3f(0., .92, 0.); p = pv + rotX(p - pv, a * sx); p.y += .07 * max(0., cos(ph) * sx) * g; }
+    if (bone == 5u) { p.z -= w * (.3 * a * 2. * side) + w * w * .05 * g; p.x += w * .012 * sin(T * 2. + f0 + p.y * 5.); }
+    p.y += .022 * abs(cos(ph)) * g; p.x += .02 * sin(ph) * g * p.y; if (bone != 3u && bone != 4u) { p.y += .004 * sin(T * 1.5 + f0) * ss(.9, 1.3, p.y); }
+  } else if (kind == 4u) {
+    if (bone == 1u) { let pv = vec3f(.28, 1.46, -.12); let a = w * (.3 * sin(T * 6.) - .1); p = pv + rotZ(p - pv, a); n = rotZ(n, a); }
+    if (p.y > 1.) { p.y += .012 * sin(T * 6.); }
+  } else {
+    if (bone == 1u || bone == 2u) { let sx = select(-1., 1., bone == 2u); let pv = vec3f(sx * .125, .71, 0.); let a = -w * (.06 + .05 * sin(T * 1.3 + f0 + sx) + select(0., 1., bone == 2u) * tint.b * .75); p = pv + rotX(p - pv, a); n = rotX(n, a); }
+    let sw = .035 * sin(T * .9 + f0) + .16 * tint.b; p = vec3f(0., .4, 0.) + rotX(p - vec3f(0., .4, 0.), sw * ss(.38, .6, p.y)); if (g > 0.) { p.y += .05 * g * abs(sin(T * 7. + f0)) * ss(.4, .7, p.y); }
+  }
+  return KP(p, n);
+}
 fn transform(v: VI) -> VO {
   let e = vis[v.ii]; let it = inst[e & 0xffffffu];
   let mat = u32(v.ext.x * 255. + .5);
@@ -207,6 +251,7 @@ fn transform(v: VI) -> VO {
   if (mat == 18u) { let k = kidPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
   if (mat == 19u) { let k = aniPose(vp, vn, v.ext, f32(it.tint >> 24u) / 255.); vp = k.p; vn = k.n; }
   if (mat == 22u) { let k = reinPose(vp, vn, u32(v.ext.z * 255. + .5)); vp = k.p; vn = k.n; }
+  if (mat == 23u) { let k = rigPose(vp, vn, v.ext.w, unpack4x8unorm(it.tint)); vp = k.p; vn = k.n; }
   let lp = vp * s;
   var q = it.q; var org = it.p.xyz;
   if (mat == 0u && v.ext.w > .99) {
@@ -233,6 +278,10 @@ fn transform(v: VI) -> VO {
   var o: VO;
   o.clip = view.vp * vec4f(wp, 1.); o.wp = wp; o.n = n; o.uv = v.ext.yzw; o.ao = v.nrm.w;
   o.tint = unpack4x8unorm(it.tint); o.mi = vec2u(mat, e >> 24u); o.lp = v.pos; o.q = q; o.sc = vec4f(s, it.rad);
+  if (mat == 23u) { // colour, style and occlusion unpacked here, so they blend between vertices
+    let c = (u32(v.ext.y * 255. + .5) << 8u) | u32(v.ext.z * 255. + .5); let a = u32(v.nrm.w * 127. + .5); let rgb = vec3f(f32(c >> 11u) / 31., f32((c >> 5u) & 63u) / 63., f32(c & 31u) / 31.);
+    o.uv = rgb * rgb; o.ao = f32(a & 7u) / 7.; o.q = vec4f(f32(a >> 3u), 0., 0., 0.);
+  }
   // Low: LODs swap at mid-fade instead of dissolving; the hidden one collapses to a point here, so no fragment shader
   // needs a discard (phone GPUs only reject hidden fragments early for shaders that never discard)
   if (LV > 1) { if (((e >> 24u) & 127u) < 64u) { o.clip = vec4f(2., 2., 2., 1.); } o.mi.y = 127u; }
@@ -406,6 +455,15 @@ fn terrain(p: vec3f, dx: vec3f, dy: vec3f, fw: f32, n: vec3f, tv: vec3f) -> Mt {
   let a6 = (fract((th - PI * .5) / (PI / 3.) + .5) - .5) * (PI / 3.); let lat = abs(r * sin(a6));
   let road = (1. - ss(4.6, 5.4, lat + (B.a - .5) * .6)) * ss(-3., 1., h) * (1. - ss(760., 900., r)) * step(0., cos(a6));
   if (road > 0.) { let m = marble(p, dx, dy, w, vec3f(0.)); let g = p.xz / 1.6; let f = min(fract(g), 1. - fract(g)) * 1.6; o.alb = mix(o.alb, vec3f(.72, .69, .62) * m.rgb * (1. - .4 * line(min(f.x, f.y), .012, fw)), road); o.rough = mix(o.rough, .5, road); o.nb *= 1. - road * .8; }
+  // the desert in the east: rippled sand, stones, the caravan's trodden way
+  let des = desertAt(p.xz + (vec2f(L.r, M.r) - .5) * 26.);
+  if (des > 0.) {
+    let wv = dot(p.xz, vec2f(.83, .55)) + (M.r - .5) * 9. + (A.r - .5) * 1.6; let rk2 = sat(1. - fw / .12);
+    var sd = mix(vec3f(.62, .4, .2), vec3f(.78, .56, .32), ss(.3, .7, L.r * .6 + M.r * .4)) * (.86 + .24 * B.a) * (1. - .12 * hollow); sd *= 1. - .13 * rk2 * ss(.2, 1., sin(wv * 13.) * .5 + .5);
+    sd = mix(sd, vec3f(.36, .25, .16) * (.7 + .6 * B.a), ss(.72, .8, A.g + (M.g - .3) * .5) * .5);
+    let dw = ss(.35, .75, des + (M.r - .5) * .3 + (A.r - .5) * .12); o.alb = mix(o.alb, sd, dw); o.rough = mix(o.rough, .93, dw);
+    o.nb = mix(o.nb, vec3f(.83, 0., .55) * cos(wv * 13.) * .22 * rk2 + triN(p, dx, dy, w, 2.6, false) * .12, dw);
+  }
   // shore: wet rock and sand, then the sea bed with weed
   let sand = vec3f(.6, .56, .46) * (.8 + .4 * B.a);
   let shore = 1. - ss(.3, 2.2, h + (A.r - .5) * 1.5);
@@ -537,7 +595,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.55, .025, .03), vec3f(.78, .8, .84), vec3
   } else if (mat == 8u) { o.alb = vec3f(.84, .86, .88); o.metal = 1.; o.rough = .2; }
   else if (mat == 18u) {
     // bambini: colours picked per child (group seed in tint.a, child in uv.z); slot in uv.x
-    let slot = u32(i.uv.x * 255. + .5) / 30u; let kid = floor(i.uv.z * 255. + .5); let r = h21(vec2f(kid * 3.7 + 1., floor(i.tint.a * 255. + .5) + 11.));
+    let slot = u32(i.uv.x * 255. + .5) / 20u; let kid = floor(i.uv.z * 255. + .5); let r = h21(vec2f(kid * 3.7 + 1., floor(i.tint.a * 255. + .5) + 11.));
     let pick = u32(r * 1024.); let A = tri(tNoiseA, p, dx, dy, w, 6.);
     if (slot == 0u) { o.alb = KSKIN[pick & 3u]; o.rough = .55; }
     else if (slot == 1u) { o.alb = KHAIR[(pick >> 2u) % 5u] * (.85 + .3 * A.r); o.rough = .45; }
@@ -547,7 +605,11 @@ const FLOWERS = array<vec3f, 8>(vec3f(.55, .025, .03), vec3f(.78, .8, .84), vec3
     else if (slot == 6u) { o.alb = KCLOTH[u32(i.tint.a * 255. + .5) % 6u] * 1.1; o.rough = .35; } // the ball
     else if (slot == 7u) { o.alb = vec3f(.85, .2, .3); o.rough = .7; } // the rope
     else if (slot == 8u) { o.alb = KCLOTH[(pick >> 3u) & 7u] * (.85 + .3 * A.r); o.rough = .95; } // hat, scarf, gloves
-    else { o.alb = select(vec3f(.06, .05, .05), vec3f(.78, .78, .76), (pick & 64u) != 0u); o.rough = .5; }
+    else if (slot == 9u) { o.alb = vec3f(.85, .83, .8); o.rough = .1; } // eyes: white, then iris and pupil
+    else if (slot == 10u) { o.alb = vec3f(.03, .018, .012); o.rough = .07; }
+    else if (slot == 11u) { o.alb = mix(KSKIN[pick & 3u], vec3f(.62, .12, .1), .5); o.rough = .5; } // cheeks, lips
+    else { o.alb = mix(vec3f(.2, .09, .04), vec3f(.06, .05, .05), f32((pick >> 6u) & 1u)); o.rough = .5; }
+    let e = 1. - sat(dot(N, normalize(view.cam.xyz - p))); if (slot != 9u && slot != 10u) { o.alb += o.alb * e * e * e * .8; }
   }
   else if (mat == 20u) {
     // lights: colour in uv, strength in the window channel; strings twinkle, lanterns and stars (occlusion below .7) burn steadily
@@ -555,6 +617,25 @@ const FLOWERS = array<vec3f, 8>(vec3f(.55, .025, .03), vec3f(.78, .8, .84), vec3
     o.alb = i.uv * i.uv; o.rough = .7; glass = select(.09 + .13 * ss(-.4, .8, sin(view.cam.w * 2.1 + ph)), .24, i.ao < .7); ao = 1.;
   }
   else if (mat == 21u) { o.alb = i.uv * i.uv; o.rough = .42; }
+  else if (mat == 23u) {
+    // figures: wool, skin, gold, fur, eyes, brocade, light, leather, linen. Patterns stick to the figure (lp)
+    let st = u32(i.q.x + .5); let q = i.lp; let Vw = normalize(view.cam.xyz - p); let fr = 1. - sat(dot(N, Vw)); let rim = fr * fr * fr; let nr = sat(1. - fw / .012);
+    let A = tri(tNoiseA, q, dx, dy, w, 1.7); let B = tri(tNoiseA, q, dx, dy, w, 9.); o.alb = i.uv; let L = lum(o.alb);
+    if (st == 0u) { o.alb *= .84 + .32 * mix(.5, B.a, nr) * (.8 + .4 * A.r); o.alb += (o.alb * .8 + .02) * rim; o.rough = .92; o.nb = triN(q, dx, dy, w, 12., false) * .5 * nr; }
+    else if (st == 1u) { o.alb *= vec3f(1.04, .99, .97) * (.95 + .1 * A.r); o.alb += vec3f(.12, .035, .02) * rim; o.rough = .5; o.trans = .12; ao = mix(ao, 1., .15); }
+    else if (st == 2u) { o.metal = .85; o.rough = .26 + .1 * B.r; o.alb = max(o.alb, vec3f(.02)); }
+    else if (st == 3u) { let s = mix(.5, tri(tNoiseA, q * vec3f(1., .28, 1.), dx, dy, w, 14.).a, nr); o.alb *= .7 + .6 * s; o.alb += o.alb * rim * .7; o.rough = .8; o.nb = triN(q * vec3f(1., .3, 1.), dx, dy, w, 14., true) * .55 * nr; }
+    else if (st == 4u) { o.rough = .07; }
+    else if (st == 5u) {
+      // brocade: velvet with small gold flowers on a slanted lattice
+      let g2 = vec2f(q.x * .8 + q.z * .8, q.y) * 7.5; let c2 = fract(g2 + vec2f(.5 * (floor(g2.y) % 2.), 0.)) - .5; let a = atan2(c2.y, c2.x); let m = (1. - ss(.0, .05 + fw * 6., length(c2) - .17 - .07 * cos(a * 4.))) * sat(1. - fw / .03);
+      o.alb *= .8 + .4 * A.r; o.alb += (o.alb + .015) * rim * 1.6; o.alb = mix(o.alb, vec3f(.85, .55, .14), m * .75); o.metal = m * .5; o.rough = mix(.7, .38, m); o.nb = triN(q, dx, dy, w, 7., false) * .22 * nr;
+    }
+    else if (st == 6u) { glass = .26; o.rough = .7; ao = 1.; }
+    else if (st == 7u) { o.alb *= .75 + .5 * A.r; o.rough = .46 + .2 * B.r; o.nb = triN(q, dx, dy, w, 6., false) * .2 * nr; }
+    else { o.alb *= .9 + .2 * mix(.5, B.r, nr); o.alb += o.alb * rim * .5; o.rough = .8; o.nb = triN(q, dx, dy, w, 9., false) * .25 * nr; }
+    o.alb = min(o.alb, vec3f(.95));
+  }
   else if (mat == 22u) { let c = REINC[u32(i.uv.x * 255. + .5) / 20u]; o.alb = c * c; o.rough = .5; let sl = u32(i.uv.x * 255. + .5) / 20u; if (sl == 6u || sl == 12u) { glass = .3; } if (sl == 5u) { o.metal = .6; o.rough = .3; } }
   else if (mat == 19u) {
     // animali: species from uv.z (ext.w); coat per animal; slot in uv.x
@@ -601,6 +682,7 @@ const FLOWERS = array<vec3f, 8>(vec3f(.55, .025, .03), vec3f(.78, .8, .84), vec3
       // none under water or where waves wash
       sn *= select(ss(.6, 2.4, p.y + (s2.r - .5)), ss(${WATER}, ${WATER + 0.3}, p.y), r < 432.);
     }
+    if (r > 440.) { sn *= 1. - ss(.25, .7, desertAt(p.xz) + (s1.r - .5) * .35 + (s2.r - .5) * .15); }
     o.alb = mix(o.alb, SNOWC * (.93 + .1 * s2.r) * shade, sat(sn)); o.rough = mix(o.rough, .62, sn); o.nb = mix(o.nb, triN(p, dx, dy, vec3f(0., 1., 0.), .5, false) * .12, sn * select(1., 0., mat >= 32u)); o.metal *= 1. - sn; o.inlay *= 1. - sn; o.trans *= 1. - .7 * sn;
   }
   N = normalize(N - o.nb);
@@ -655,7 +737,7 @@ const W_GBUF_LOW = W_GBUF.replace(/discard;/g, '') + /*wgsl*/`
     if (onWall(tile)) { alb = tn * (.4 + .9 * c.r) * mix(vec3f(1.16, 1.05, .78), vec3f(.8, .94, 1.03), c.b) * (.92 + .16 * fract(v * 7.31)); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.82 + .36 * c.b); rough = .42; }
     else { alb = tn * (.55 + .75 * c.r) * mix(vec3f(1.12, 1.03, .85), vec3f(.85, .97, 1.02), v); petal = FLOWERS[u32(i.tint.a * 255. + .5) & 7u] * (.75 + .6 * c.r) * (.85 + .3 * v); rough = .5; }
     if (c.g > .5) { alb = petal; trans = .4; }
-    let sn = ss(select(-.4, .0, onWall(tile)), .65, normalize(i.n).y + (v - .5) * .45 + (c.b - .5) * .5) * select(.88, .6, onWall(tile)) * select(1., .16, i.sc.w > 45.); alb = mix(alb, SNOWC * (.5 + .6 * c.r), sn); trans *= 1. - .7 * sn;
+    let sn = ss(select(-.4, .0, onWall(tile)), .65, normalize(i.n).y + (v - .5) * .45 + (c.b - .5) * .5) * select(.88, .6, onWall(tile)) * select(1., .16, i.sc.w > 45.) * (1. - desertAt(i.wp.xz)); alb = mix(alb, SNOWC * (.5 + .6 * c.r), sn); trans *= 1. - .7 * sn;
   }
   var g: GO; g.a = vec4f(sqrt(sat3(alb)), 0.); g.n = vec4f(normalize(i.n), rough); g.m = vec4f(i.ao, 0., trans, 0.);
   return g;

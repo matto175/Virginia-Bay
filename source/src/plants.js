@@ -413,7 +413,7 @@ const kidSpot = (mode, n, i) => {
 function meshKids(mode, n, seed) {
   const mb = new MB(1 << 13), rng = RNG(seed);
   mb.mat = M.KID;
-  const part = (slot, limb, prof, o) => { mb.ea = slot * 30; mb.eb = limb; mb.lathe(prof, o); };
+  const part = (slot, limb, prof, o) => { mb.ea = slot * 20; mb.eb = limb; mb.lathe(prof, o); };
   const ball = (cy, r, k = 8, from = -90, to = 90) => { const p = []; for (let j = 0; j <= k; j++) { const a = (from + (to - from) * j / k) * DEG; p.push([max(0, r * cos(a)), cy + r * sin(a)]); } return p; };
   for (let i = 0; i < n; i++) {
     const [cx, cz, psi] = kidSpot(mode, n, i);
@@ -435,6 +435,13 @@ function meshKids(mode, n, seed) {
     // hair: a cap over the crown and the back of the head; long hair falls down the back, a ponytail sticks out
     part(1, 0, ball(1.172, 0.108, 6, 18, 90), { seg: 14 });
     part(1, 0, ball(1.172, 0.108, 5, -40, 22), { seg: 10, a0: PI * 1.02, a1: PI * 1.98 });
+    // eyes, nose, cheeks, smile; a coat with buttons and a fur hem, boots with fur
+    const dot = (slot, x, y, z, r, ry = r, rz = r * 0.6) => part(slot, 0, ball(0, 1, 4).map(([a, b]) => [a * r, y + b * ry]), { seg: 7, cx: x, cz: z });
+    for (const sx of [1, -1]) { dot(9, sx * 0.036, 1.183, 0.084, 0.0165); dot(10, sx * 0.037, 1.183, 0.0945, 0.0085); dot(11, sx * 0.055, 1.148, 0.073, 0.017, 0.013); dot(1, sx * 0.037, 1.214, 0.084, 0.016, 0.0045); }
+    dot(0, 0, 1.16, 0.099, 0.0125); dot(11, 0, 1.123, 0.0845, 0.019, 0.0055);
+    for (let j = 0; j < 3; j++) dot(8, 0, 0.76 + j * 0.075, 0.127, 0.011);
+    part(9, 0, girl ? [[0.19, 0.488], [0.209, 0.5], [0.209, 0.52], [0.19, 0.532]] : [[0.125, 0.6], [0.142, 0.61], [0.142, 0.632], [0.127, 0.645]], { seg: 14 });
+    for (const sx of [1, -1]) { part(9, sx > 0 ? 3 : 4, [[0.05, 0.15], [0.068, 0.16], [0.068, 0.185], [0.052, 0.195]], { seg: 8, cx: sx * 0.075 }); part(4, sx > 0 ? 3 : 4, [[0.055, 0.05], [0.057, 0.16]], { seg: 8, cx: sx * 0.075 }); part(9, sx > 0 ? 1 : 2, [[0.036, 0.572], [0.05, 0.58], [0.05, 0.6], [0.038, 0.608]], { seg: 7, cx: sx * 0.165 }); }
     // winter: a woolly hat with a pompom, a scarf
     part(8, 0, [[0.118, 1.2], [0.122, 1.225], [0.116, 1.25], [0.096, 1.3], [0.05, 1.335], [0, 1.345]], { seg: 14 }); part(8, 0, ball(1.36, 0.034, 5), { seg: 8 });
     part(8, 0, [[0.06, 0.99], [0.088, 1.01], [0.088, 1.05], [0.05, 1.075]], { seg: 12 }); part(8, 0, [[0.024, 0.8], [0.028, 0.82], [0.024, 1.03]], { seg: 6, cx: 0.05, cz: 0.115 });
@@ -445,7 +452,7 @@ function meshKids(mode, n, seed) {
   // palla: one ball at the centre (moved by the shader); corda: a rope along x between the turners' hands
   if (mode === 2) part(6, 5, ball(0, 0.11, 7), { seg: 12 });
   if (mode === 3) {
-    mb.ea = 7 * 30; mb.eb = 6; const K = 24, r = 0.022, i0 = mb.nv;
+    mb.ea = 7 * 20; mb.eb = 6; const K = 24, r = 0.022, i0 = mb.nv;
     for (let k = 0; k <= K; k++) { const x = -1.4 + 2.8 * k / K; for (let j = 0; j < 4; j++) { const a = j / 4 * TAU; mb.v(x, 0.85 + r * cos(a), r * sin(a), 0, cos(a), sin(a)); } }
     for (let k = 0; k < K; k++) for (let j = 0; j < 4; j++) { const a = i0 + k * 4, b = a + 4; mb.quad(a + j, a + (j + 1) % 4, b + (j + 1) % 4, b + j); }
   }
@@ -518,5 +525,26 @@ function meshAnimals(sp, n, seed) {
     }
   }
   mb.fr = null; mb.ec = 0; mb.ea = 0; mb.eb = 0;
+  return mb.build();
+}
+// a date palm (from Virginia delle Dune)
+function meshPalm(seed, lod) {
+  const mb = new MB(4096), rng = RNG(seed), H = 9 + 3 * rng(), lean = 0.9 + 0.9 * rng(), la = rng() * TAU, pts = [];
+  for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push([cos(la) * lean * t * t * 1.6, -0.4 + t * (H + 0.4), sin(la) * lean * t * t * 1.6, 0.34 - 0.12 * t + (i ? 0 : 0.08)]); }
+  mb.mat = M.BARK; mb.tube(lod > 3 ? [pts[0], pts[6]] : pts, [8, 6, 5, 3, 3][lod], false);
+  const c = pts[6], nF = [22, 15, 10, 7, 5][lod], nS = [10, 6, 4, 2, 1][lod], L = 4.8;
+  // a few dates hanging under the crown
+  if (lod < 2) { mb.mat = M.BARK; for (let k = 0; k < 3; k++) { const a = rng() * TAU; mb.tube([[c[0] + cos(a) * 0.3, c[1] - 0.2, c[2] + sin(a) * 0.3, 0.22], [c[0] + cos(a) * 0.55, c[1] - 1.1, c[2] + sin(a) * 0.55, 0.12]], 4, true); } }
+  for (let f = 0; f < nF; f++) {
+    const a = (f + 0.4 * rng()) / nF * TAU, el = f % 3 === 0 ? 0.9 : f % 3 === 1 ? 0.45 : 0.15, Lf = L * (0.8 + 0.35 * rng()), h = [cos(a), 0, sin(a)], side = [-sin(a), 0, cos(a)];
+    const P = (s) => [c[0] + h[0] * Lf * s, c[1] + 0.2 + Lf * (el * s - (0.55 + 0.25 * (1 - el)) * s * s), c[2] + h[2] * Lf * s];
+    for (let k = 0; k < nS; k++) {
+      const s0 = k / nS, s1 = (k + 1) / nS, p0 = P(s0), p1 = P(s1), m = P((s0 + s1) / 2), tg = [(p1[0] - p0[0]) / 2 * 1.5, (p1[1] - p0[1]) / 2 * 1.5, (p1[2] - p0[2]) / 2 * 1.5];
+      const w = (1.35 - 0.7 * (s0 + s1) / 2) * LEAFK * (lod > 1 ? 1.25 : 1), droop = -0.35;
+      const sv = [side[0] * w, droop * w, side[2] * w], N = vnorm([h[0] * 0.4, 1, h[2] * 0.4]);
+      mb.mat = M.LEAF + LT.CYPRESS; mb.ec = rng() * 255 | 0;
+      mb.card(m, sv, tg, N, 0.55 + 0.45 * (s0 + s1) / 2);
+    }
+  }
   return mb.build();
 }

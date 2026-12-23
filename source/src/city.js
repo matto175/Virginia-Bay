@@ -2,7 +2,7 @@
 // gH: land mesh height. hard (for collide.js): domes [x, z, R], halls [radius, mid angle, half angle, depth],
 // villas [x, y, z, cos, sin, scale, variant], and each variant's shape
 // first instance of each of Father Christmas's parts: 9 reindeer then the sleigh, presents, parachutes
-const SANTA = { deer: 0, gift: 0, chute: 0 };
+const SANTA = { deer: 0, gift: 0, chute: 0, ring: 0 };
 function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // farmland and wild land draw from their own stream, so changes there move nothing in the city
   const rngA = RNG(20261), rngB = RNG(90210), rngC = RNG(2512), rrC = (a, b) => a + (b - a) * rngC(); let rng = rngA; const rr = (a, b) => a + (b - a) * rng();
@@ -34,6 +34,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // all random numbers are drawn before deciding, so a skipped tree moves nothing else. `walls`: keep the crown off buildings
   const tree = (k, x, y, z, s = 1, seed = (rng() * 256) | 0, lap = 0.69, walls = false) => {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
+    if (desertAt(x, z) > 0.08) return false;
     if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap)) { nCut++; return false; }
     put(ty, x, y, z, sc, q, tint, sy); nTree++; if (lit) put(tFirLights, x, y, z, sc, q, 0xffffffff, sy); return true;
   };
@@ -41,12 +42,12 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const shrubs = shrubDef.map((d, i) => type([meshShrub(11 + i, d[0], d[1], d[2], d[3], d[4] * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], ceil(d[3] / 3), d[4] * 1.7 * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], 4, d[4] * 3.1 * LEAFK, d[5])], K.LEAF, 120, 290, 1400, 420));
   // flower seeds per kind: hydrangea blue / white / rose, lavender lilac, bougainvillea magenta, mixed
   const SEEDS = [[3, 3, 4, 1], [2, 6], [0, 5, 5, 1], [4], [1, 4, 7, 0]];
-  const shrub = (k, x, y, z, s = 1) => put(shrubs[k], x, y, z, s * rr(0.8, 1.3), qYaw(rng() * TAU), tintOf('shrub', SEEDS[k][(rng() * SEEDS[k].length) | 0]), rr(0.85, 1.2));
+  const shrub = (k, x, y, z, s = 1) => { const a = [shrubs[k], x, y, z, s * rr(0.8, 1.3), qYaw(rng() * TAU), tintOf('shrub', SEEDS[k][(rng() * SEEDS[k].length) | 0]), rr(0.85, 1.2)]; if (desertAt(x, z) < 0.08) put(...a); };
   // width, drop, cards, blossom share
   const vines = [[2.8, 2.3, 36, 0.0], [2.8, 2.6, 40, 0.55], [2.6, 1.6, 30, 0.3]].map((d, i) => type([meshVine(71 + i, d[0], d[1], d[2], d[3]), meshVine(71 + i, d[0], d[1], ceil(d[2] / 3), d[3], 1.7), meshVine(71 + i, d[0], d[1], 7, d[3], 3.4)], K.LEAF, 140, 300, 1200, 400));
   const vine = (x, y, z, yaw, k = (rng() * 3) | 0) => put(vines[k], x, y, z, rr(0.9, 1.25), qYaw(yaw), tintOf('shrub', [0, 5, 1, 0, 2][(rng() * 5) | 0]), rr(0.8, 1.3));
   const tPlanter = type([meshPlanter(0), meshPlanter(1)], K.SOLID, 100, 1e9, 420), tUrn = type([meshUrn()], K.SOLID, 1e9, 1e9, 200);
-  const planter = (x, y, z, yaw) => { put(tPlanter, x, y, z, 1, qYaw(yaw)); const c = cos(yaw), s = sin(yaw), k = (rng() * 5) | 0; for (const o of [-0.65, 0.65]) shrub(k, x + c * o, y + 0.7, z - s * o, 0.62); };
+  const planter = (x, y, z, yaw) => { if (hypot(x, z) < 420 && TABLES.some((t) => hypot(x - t.x, z - t.z) < 5.5)) return; put(tPlanter, x, y, z, 1, qYaw(yaw)); const c = cos(yaw), s = sin(yaw), k = (rng() * 5) | 0; for (const o of [-0.65, 0.65]) shrub(k, x + c * o, y + 0.7, z - s * o, 0.62); };
   // [x, z, radius] claimed by buildings
   const occ = [], free = (x, z, r) => { for (const o of occ) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < (r + o[2]) ** 2) return false; return true; };
 
@@ -135,7 +136,14 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   }
   console.log(`bambini ${nKids} · animali ${nAni}`);
   // Natale: the crib on the south avenue; lamps and strings of lights along all six; snowmen beside them
-  put(type([meshCrib()], K.SOLID), 0, LAND, CRIB.z); occ.push([0, CRIB.z, 7]);
+  put(type([meshCrib()], K.SOLID), 0, LAND, CRIB.z); occ.push([0, CRIB.z, 7], [0, CRIB.z + 4, 9.5]);
+  // people and beasts are modelled in two finenesses; `of` keeps one type per part
+  const NEARBY = QL(24, 17, 12), cast = {}, fig = (f, n = 1) => { const mk = (l) => { const mb = new MB(1 << 15); f(mb, l); return mb.build(); }; return type([mk(0), mk(1)], K.SOLID, NEARBY, 1e9, 420, 0, NO_BAKE); };
+  const of = (k) => cast[k] ??= fig({ sheep: (mb, l) => sheepOf(mb, l), sheepB: (mb, l) => sheepOf(mb, l, true), donkey: (mb, l) => donkey(mb, l, { pack: 1 }), foal: (mb, l) => donkey(mb, l), ox: (mb) => oxLying(mb), kneel: CAST.king(0, 'kneel') }[k] || ((m) => typeof CAST[m[1]] === 'function' && !m[2] ? CAST[m[1]] : m[1] === 'pack' ? CAST.camel(3 + +m[2], 1) : m[1] === 'king' ? CAST.king(+m[2], 'walk') : CAST[m[1]](+m[2]))(k.match(/^([a-z]+)(\d?)$/)));
+  const stay = (k, x, z, tx, tz, s = 1, kind = 1) => put(of(k), x, LAND + 0.03, CRIB.z + z, s, qYaw(atan2(tx - x, tz - z)), rgb(h2(x * 9, z * 7), 0, 0, kind / 255));
+  stay('mary', -0.98, 0.12, 0, 0.35); stay('joseph', 1.02, -0.12, 0, 0.5); stay('ox', -2.15, -0.75, 1.4, 1.4, 1, 0); stay('foal', 2.2, -0.85, -0.6, 1, 0.92, 6);
+  stay('shepherd0', -3.1, 1.3, 0, 0.5, 0.97); stay('sheep', -2.35, 1.75, 0, 0.4, 0.9, 7); stay('sheepB', 3.0, 1.35, 0.4, 0.4, 0.7, 7); stay('sheep', -3.9, 2.3, -1, 1.2, 0.8, 7);
+  CARAVAN.forEach((m, i) => { const n = put(of(m.k), 0, -900, 0, 1, Q0, 0); if (!i) CARA.at = n; });
   const tLamp = type([meshLamp(0), meshLamp(1)], K.SOLID, 70, 1e9, 900), tSwag = type([meshSwag()], K.SOLID, 1e9, 1e9, 420, 0, NO_SHADOW), tSnowman = [0, 1, 2].map((v) => type([meshSnowman(v)], K.SOLID, 1e9, 1e9, 420));
   for (let k = 0; k < 6; k++) {
     const t = SPOKES[k], c = cos(t), s = sin(t), way = [[RB.civ(t), RB.mid(t), 1.15], [RB.chi(t), RB.cho(t), k ? 0.5 : 1], [RB.gar(t), RB.out(t), 1.15]];
@@ -152,9 +160,27 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   }
   // Father Christmas waits out of sight until he is called (santa.js)
   const away = (m) => put(type([m], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE), 0, -900, 0, 1e-3);
-  SANTA.deer = away(meshReindeer(true)); { const t = type([meshReindeer(false)], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); for (let i = 0; i < 8; i++) put(t, 0, -900, 0, 1e-3); } away(meshSleigh());
+  { const deer = (red) => type([0, 1].map((l) => { const mb = new MB(1 << 14); reindeerOf(mb, red, l); return mb.build(); }), K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); SANTA.deer = put(deer(true), 0, -900, 0, 1e-3, Q0, rgb(0.2, 1, 0, 3 / 255)); const t = deer(false); for (let i = 0; i < 8; i++) put(t, 0, -900, 0, 1e-3, Q0, rgb((i >> 1) * 0.21 + (i & 1) * 0.06, 1, 0, 3 / 255)); }
+  put(type([meshSleigh()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE), 0, -900, 0, 1e-3, Q0, rgb(0, 0, 0, 4 / 255));
+  { const mb = new MB(4096); for (let i = 0; i < 48; i++) { const p = (q) => [9.5 * cos(q / 48 * TAU), 9.5 * sin(q / 48 * TAU), 0]; steady(mb, i % 6 < 3 ? 0xffd060 : 0xfff0c0, () => rod(mb, p(i), p(i + 1), 0.34, 0.34, 8, false)); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; steady(mb, 0xffe28a, () => star(mb, [11 * cos(a), 11 * sin(a), 0], 0.9, 0.4, 0.2)); }
+    const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); SANTA.ring = put(t, 0, -900, 0, 1e-3); put(t, 0, -900, 0, 1e-3); }
   const GC = [[0xc8202a, 0xe8b53c], [0x2c62c8, 0xf6eeda], [0x1f6b35, 0xc8202a], [0x7b3fc0, 0xe8b53c], [0xe85a9c, 0xf6eeda], [0xe8b53c, 0xc8202a]];
   GC.forEach((c, i) => { const n = away(meshGift(...c)); if (!i) SANTA.gift = n; }); { const t = type([meshChute()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); for (let i = 0; i < 6; i++) { const n = put(t, 0, -900, 0, 1e-3); if (!i) SANTA.chute = n; } }
+  // the desert: palms along the caravan's way, two camps with tents, a fire and camels at rest
+  {
+    const palms = [0, 1, 2].map((v) => type([0, 1, 2].map((l) => meshPalm(61 + v, l + (LV > 1 ? 1 : 0))), K.LEAF, 60, 150, 1800, 0)), tTent = [0, 1, 2].map((v) => type([meshTent(v)], K.SOLID, 1e9, 1e9, 900)), tFire = type([meshFire()], K.SOLID, 1e9, 1e9, 700, 0, NO_SHADOW);
+    const palm = (x, z, s = 1) => put(palms[(rrC(0, 3)) | 0], x, gH(x, z) - 0.15, z, s * rrC(0.8, 1.15), qYaw(rrC(0, 6)), rgb(0.42 * rrC(0.9, 1.1), 0.47 * rrC(0.9, 1.1), 0.25, 0), rrC(0.85, 1.2));
+    for (let i = 0; i < 900; i++) { const a = rrC(-22, 38) * DEG, r = rrC(470, 860), x = r * cos(a), z = r * sin(a), d = wayDist(x, z), n = fbm(x / 60 + 7, z / 60 + 4, 2); if (desertAt(x, z) < 0.5 || d < 8 || d > 130 || gH(x, z) < 6 || n < 0.6 || !free(x, z, 1.5)) continue; palm(x, z); occ.push([x, z, 1.6]); }
+    for (const [k, sd] of [[1.55, 1], [3.6, -1]]) {
+      const i = k | 0, f = k - i, dx = WAY[i + 1][0] - WAY[i][0], dz = WAY[i + 1][1] - WAY[i][1], l = hypot(dx, dz), cx = WAY[i][0] + dx * f - dz / l * 17 * sd, cz = WAY[i][1] + dz * f + dx / l * 17 * sd;
+      put(tFire, cx, gH(cx, cz), cz, 1, Q0, 0);
+      for (let j = 0; j < 4; j++) { const a = atan2(dx * sd, -dz * sd) + (j - 1.5) * 0.75 + PI, x = cx + 8.5 * sin(a), z = cz + 8.5 * cos(a); put(tTent[(j + i) % 3], x, gH(x, z) - 0.12, z, 1, qYaw(a + PI), 0); }
+      for (let j = 0; j < 9; j++) { const a = rrC(0, TAU), r = rrC(12.5, 19), x = cx + r * sin(a), z = cz + r * cos(a); if (wayDist(x, z) > 7) palm(x, z, 1.1); }
+      const by = (k, a, r, kind) => { const x = cx + r * sin(a), z = cz + r * cos(a); put(of(k), x, gH(x, z), z, 1, qYaw(a + PI), rgb(h2(x, z), 0, 0, kind / 255)); }; by('shepherd0', 1, 2.6, 1); by('woman0', 2.4, 2.7, 1); by('shepherd2', 4.3, 2.6, 1); by('pack1', 5.3, 6, 2); by('donkey', 0.2, 5.6, 6);
+    }
+  }
+  // the game tables by the avenue: noughts and crosses, and the tombola (giochi.js)
+  putTables({ type, put, occ });
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   lit = true;
@@ -210,7 +236,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const onMap = (x, z, ch) => (abs(x) < 1023 && abs(z) < 1023 ? MAP[(floor(z + 1024) * 2048 + floor(x + 1024)) * 4 + ch] : 0);
   for (let i = 0, n = 0; i < 900 && n < 46; i++) {
     const t = rng() * TAU, r = rr(455, 800), x = r * cos(t), z = r * sin(t);
-    if (coastR(t) - r < 45 || spokeLat(x, z) < 20 || !free(x, z, 22) || abs(angd(t, PI / 2)) < 0.85 || riverDist(x, z) < 45) continue;
+    if (coastR(t) - r < 45 || spokeLat(x, z) < 20 || !free(x, z, 22) || abs(angd(t, PI / 2)) < 0.85 || desertAt(x, z) > 0 || riverDist(x, z) < 45) continue;
     const h = gH(x, z); if (abs(gH(x + 6, z) - h) + abs(gH(x, z + 6) - h) > 1.3 || h < 6) continue;
     villa(x, h - 0.1, z, rng() * TAU); n++; paint(x, z, 15, 3, 0, 6);
     for (let k = 0; k < 9; k++) { const b = rng() * TAU, q = rr(10, 20), X = x + q * cos(b), Z = z + q * sin(b); tree(k < 3 ? 'cypress' : pick(X, Z), X, gH(X, Z), Z); }
@@ -293,11 +319,11 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const wild = (x, z, hill) => {
     const dn = fbm(x / 75 + 2.2, z / 75 + 9.1, 2), q = rng();
     if (q < 0.12 + 0.5 * sstep(0.4, 0.7, dn)) { // bushes, alone or a few
-      for (let i = 0, n = 1 + ((rng() * 3) | 0); i < n; i++) { const X = x + rr(-3.5, 3.5), Z = z + rr(-3.5, 3.5); put(shrubs[3], X, gH(X, Z) - 0.1, Z, rr(1.3, 2.7), qYaw(rng() * TAU), tintOf(rng() < 0.4 ? 'olive' : 'shrub', 4), rr(0.7, 1.1)); }
+      for (let i = 0, n = 1 + ((rng() * 3) | 0); i < n; i++) { const X = x + rr(-3.5, 3.5), Z = z + rr(-3.5, 3.5); const a = [rr(1.3, 2.7), qYaw(rng() * TAU), tintOf(rng() < 0.4 ? 'olive' : 'shrub', 4), rr(0.7, 1.1)]; if (desertAt(X, Z) < 0.08) put(shrubs[3], X, gH(X, Z) - 0.1, Z, ...a); }
     } else if (q < 0.75 && fbm(x / 38 + 6.1, z / 38 + 1.7, 2) > 0.58) { // a drift of one flower
       const k = [1, 4, 0, 2][floor(fbm(x / 160 + 3, z / 160 + 8, 2) * 8) & 3]; for (let i = 0; i < 4; i++) { const X = x + rr(-5, 5), Z = z + rr(-5, 5); shrub(k, X, gH(X, Z), Z, 0.8); }
     } else if (q > (hill ? 0.8 : 0.9)) { // boulders, half sunk
-      for (let i = 0, n = 1 + ((rng() * 3) | 0); i < n; i++) { const X = x + rr(-4, 4), Z = z + rr(-4, 4), s = rr(0.5, hill ? 3.2 : 1.9); put(rocks[(rng() * 3) | 0], X, gH(X, Z) - 0.3 * s, Z, s, qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.4, 0.4))), FIELDSTONE, rr(0.6, 1.1)); }
+      for (let i = 0, n = 1 + ((rng() * 3) | 0); i < n; i++) { const X = x + rr(-4, 4), Z = z + rr(-4, 4), s = rr(0.5, hill ? 3.2 : 1.9); if (desertAt(X, Z) < 0.05 || wayDist(X, Z) > 7) put(rocks[(rng() * 3) | 0], X, gH(X, Z) - 0.3 * s, Z, s, qMul(qYaw(rng() * 6), qAxis(1, 0, 0.3, rr(-0.4, 0.4))), FIELDSTONE, rr(0.6, 1.1)); }
     }
   };
   for (let gx = -1160; gx < 1160; gx += 13) for (let gz = -1160; gz < 1160; gz += 13) {

@@ -76,6 +76,10 @@ fn lampLight(p: vec3f, n: vec3f) -> vec3f {
   if (r < 24. && p.y > 47.) { o += vec3f(.62, .54, .42) * (.75 + .25 * n.y); } // the great tree's own lights on its boughs
   if (abs(p.x) < 30. && abs(p.z - 146.) < 34.) { o += vec3f(1., .82, .6) * (glowAt(p, n, vec3f(0., 12.2, 146.9), 3.4, 9.) + glowAt(p, n, vec3f(0., 13., 152.), 9., 15.)) + vec3f(1., .88, .6) * glowAt(p, n, vec3f(0., 17.6, 146.5), 16., 30.); }
   if (view.santa.w > 0.) { o += vec3f(1., .72, .42) * glowAt(p, n, view.santa.xyz, 26. * view.santa.w, 60.); }
+  // the caravan's torches (spread along it) and the comet
+  if (view.cdir.w > 0. && distance(p, view.cara.xyz) < 90.) { for (var i = 0; i < 4; i++) { let k = (f32(i) - 1.5) / 1.5 * view.cara.w; o += vec3f(1., .55, .22) * (.88 + .12 * sin(view.cam.w * 9. + f32(i) * 2.4)) * glowAt(p, n, view.cara.xyz + vec3f(view.cdir2.x * k, 2.6, view.cdir2.y * k), 13. * view.cdir.w, 24.); } }
+  for (var i = 0; i < 2; i++) { let s = view.spot[i]; if (s.w > 0. && distance(p, s.xyz) < 16.) { o += vec3f(1., .74, .46) * glowAt(p, n, s.xyz, 6.5 * s.w, 16.); } }
+  if (view.comet.w > 0.) { o += vec3f(1., .9, .68) * glowAt(p, n, view.comet.xyz, 190. * view.comet.w, 150.); }
   return o;
 }
 // energy pulse: two rings (the second fainter) running out at 60 m/s, carried by gold inlay, lighting what they pass

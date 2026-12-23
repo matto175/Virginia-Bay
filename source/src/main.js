@@ -281,7 +281,7 @@ Q.writeTexture({ texture: tWhite }, new Uint16Array([0x3c00, 0x3c00]), {}, [1, 1
 // snow and the sleigh's golden dust, over the finished picture
 const lSnow = layout('udtr'), mSnow = mod(W_SNOW, 'snow'), bSparks = buf(sparkData, BU.STORAGE);
 const flakePipe = (n) => device.createRenderPipeline({ layout: plOf(lSnow), vertex: { module: mSnow, entryPoint: 'vs' + n }, fragment: { module: mSnow, entryPoint: 'fs' + n, targets: [{ format: FMT, blend: PREMUL }] } });
-const pSnow = flakePipe('Snow'), pSpark = flakePipe('Spark'); let bgSnow;
+const pSnow = flakePipe('Snow'), pSpark = flakePipe('Spark'), pComet = flakePipe('Comet'); let bgSnow;
 
 // timing (GPU timestamp queries, one pair per stage)
 const PASSES = ['waves', 'cull', 'shadow', 'mirror', 'gbuffer', 'ao', 'light', 'transp', 'taa', 'bloom', 'post'], NP = PASSES.length;
@@ -418,7 +418,7 @@ function render() {
   for (let k = 0; k < 5; k++) { const o = O_PL + k * 4; if (U[o + 1] * WATER + U[o + 3] < -445) mir = 0; }
   U[O_PULSE + 3] = mir;
   // Father Christmas moves on the scene's clock
-  if (!santaGone()) F[SPK] = t + 5; moveSanta(clamp(t - F[SLT], 0, 0.1), t); F[SLT] = t;
+  if (!santaGone()) F[SPK] = t + 5; { const d = clamp(t - F[SLT], 0, 0.1); moveSanta(d, t); moveCaravan(d, t); moveTables(d, t); if (cPuff || !santaGone()) { cPuff = 0; Q.writeBuffer(bSparks, 0, sparkData); } } F[SLT] = t;
   if (CASC) {
     // cascade: a 92 m box around the point 36 m ahead of the camera
     shadowMat(O_SM, cx + U[O_FWD] * 36, cy + U[O_FWD + 1] * 36, cz + U[O_FWD + 2] * 36, 46, -420, 700, CASC, true);
@@ -501,7 +501,7 @@ function render() {
   for (let i = 0; i < bloomPass.length; i++) { r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[par][i]); r.draw(3); r.end(); }
   passPost.colorAttachments[0].view = ctx.getCurrentTexture().createView();
   r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost[par]); r.draw(3);
-  r.setBindGroup(0, bgSnow); r.setPipeline(pSnow); r.draw(6, NSNOW); if (F[SPK] > t) { r.setPipeline(pSpark); r.draw(6, SPARKS); } r.end();
+  r.setBindGroup(0, bgSnow); r.setPipeline(pSnow); r.draw(6, NSNOW); if (F[SPK] > t) { r.setPipeline(pSpark); r.draw(6, SPARKS); } r.setPipeline(pComet); r.draw(6, NCOMET); r.end();
   if (slot) { e.resolveQuerySet(qs, 0, NP * 2, qResolve, 0); e.copyBufferToBuffer(qResolve, 0, slot.b, 0, NP * 16); }
   submitList[0] = e.finish(); Q.submit(submitList);
   if (slot) { slot.busy = true; slot.b.mapAsync(GPUMapMode.READ).then(slot.done); }
@@ -549,6 +549,7 @@ function frame(now) {
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   if (DYN && !FPS && dtr < 1e3 && (dynT += dtr) > 0) { dynN++; if (dtr > dynMax) dynMax = dtr; if (dynT > (menu ? 400 : 1000)) tune(); }
   F[TIME] += dt; F[DT] = dt;
+  if (PM) { playFrame(dt); for (let i = 1; i < SLOW; i++) render0(); render(); return; } // a game has the camera
   // touch: the finger's offset from where it went down steers like a joystick
   if (tId >= 0) {
     const tr = 4 / min(innerWidth, innerHeight); let jx = (tx - tx0) * tr, jy = (ty - ty0) * tr;
@@ -585,13 +586,16 @@ function frame(now) {
 
 // input and menu
 const key = (e, v) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (PM && v && !e.repeat && playKey(e)) return;
+  if (PM && v && e.repeat && e.code === 'Space') e.preventDefault();
   switch (e.code) {
-    case 'KeyW': kf = v; break; case 'KeyS': kb = v; break; case 'KeyA': kl = v; break; case 'KeyD': kr = v; break;
+    case 'ArrowUp': case 'KeyW': kf = v; break; case 'ArrowDown': case 'KeyS': kb = v; break; case 'ArrowLeft': case 'KeyA': kl = v; break; case 'ArrowRight': case 'KeyD': kr = v; break;
     case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; tsOn = hud && hasTS; info.textContent = ''; }
       else if (e.code === 'KeyC') solid = !solid;
-      else if (e.code === 'KeyB') call();
+      else if (e.code === 'KeyB') call(); else if (e.code === 'KeyG') play(SLEIGH); else if (e.code === 'KeyR') play(KINGS_); else if (e.code === 'KeyT') play(TRIS); else if (e.code === 'KeyO') play(TOMB);
       else if (e.code === 'KeyV') { if (document.pointerLockElement) document.exitPointerLock(); else capture(); }
       else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit9') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
@@ -606,7 +610,12 @@ const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ u
 // mouse, pointer free so that the buttons on the scene can be clicked: hold left to fly and slide to steer, hold right to
 // look around on the spot. V captures the pointer instead: it looks by itself, left flies forward, right backward
 const mouse = (e) => {
-  if (e.pointerType !== 'mouse' || menu) return;
+  if (menu) return;
+  if (PM) { // the games: where the pointer is, a click on the board
+    if (e.pointerType === 'mouse') mB = e.buttons & 3; mx = e.clientX; my = e.clientY; if (rot.matches) { mx = e.clientY; my = innerHeight - e.clientX; }
+    if (e.type === 'pointerdown' && PM === TRIS) { if (G3.over && G3.wait > 1e8) new3(3 - G3.first); else if (mine3()) { const k = cellAt(mx, my); if (k >= 0) put3(k); } } return;
+  }
+  if (e.pointerType !== 'mouse') return;
   const lock = document.pointerLockElement === canvas, was = mB;
   if (e.type === 'pointerdown') { if (!lock) canvas.setPointerCapture(e.pointerId); mB = e.buttons & 3; mx = e.clientX; my = e.clientY; }
   else if (e.type === 'pointermove') { if (mB && !lock) mB = e.buttons & 3; } else mB = e.buttons & 3;
@@ -622,7 +631,8 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // Father Christmas: the red button or B; he answers when he passes. Speech only with a voice installed on this device
 const bell = $('x'), note = $('n'); let noteT = 0;
 const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
-function call() { if (!callSanta()) { tell('Babbo Natale è già in volo: guarda il cielo!', 3); return; } tell('Senti i campanelli? Guarda il cielo davanti a te…', 5); sleighSong(); }
+function call() { if (PM) leave(); const up = sT >= 0; callSanta(); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); sleighSong(); }
+$('xg').onclick = () => { $('xg').blur(); play(SLEIGH); }; $('xr').onclick = () => { $('xr').blur(); play(KINGS_); }; $('xt').onclick = () => { $('xt').blur(); play(TRIS); }; $('xo').onclick = () => { $('xo').blur(); play(TOMB); }; $('y0').onclick = () => { $('y0').blur(); leave(); };
 function greet() {
   tell('Oh oh oh! Buon Natale, Virginia!', 7);
   try { const v = !musicOff() && speechSynthesis.getVoices().find((v) => v.localService && /^it/i.test(v.lang)); if (v) { const s = new SpeechSynthesisUtterance('Oh, oh, oh! Buon Natale!'); s.voice = v; s.lang = v.lang; s.pitch = 0.5; s.rate = 0.85; speechSynthesis.speak(s); } } catch {}
@@ -644,7 +654,7 @@ const touch = (e) => {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
 
 // the scene keeps rendering, blurred, behind the menu
-const ui = (m) => { if (dead) return; menu = m; body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } };
+const ui = (m) => { if (dead) return; menu = m; if (m && PM) leave(); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } };
 let told = false;
 $('d').onclick = () => {
   ui(false); $('d').textContent = 'Riprendi';

@@ -7,7 +7,7 @@
 // as gain and pitch automation on the audio clock, 1.5 s ahead, at times computed from the loop count, so no node is
 // created after the start, the loop point is just the next note and nothing drifts. M mutes (remembered); muted or
 // with the tab hidden the audio clock is suspended and the timer stopped.
-let sleighSong = () => {}, musicOff = () => true;
+let sleighSong = () => {}, musicOff = () => true, chime = () => {}; // chime([semitones above C5...], seconds apart)
 {
   // tempo, key and loudness: the numbers to change
   const BPM = 80;                        // beats a minute; the notes and the echo follow
@@ -116,11 +116,16 @@ let sleighSong = () => {}, musicOff = () => true;
   musicOff = () => muted || !ctx;
   // the sleigh: "Jingle Bells" (chorus twice) on a bright bell voice over shaken sleigh bells, about 30 s, swelling in and
   // fading out. The nodes are made once per call and stop by themselves.
-  sleighSong = () => {
+  let songTo = 0;
+  chime = (N, gap = 0.09, lv = 0.2) => {
     if (!ctx || muted) return;
+    N.forEach((n, i) => { const t = ctx.currentTime + 0.02 + i * gap, f = 523.25 * 2 ** (n / 12), g = new GainNode(ctx, { gain: 0 }); g.connect(out); for (const [k, a] of [[1, 1], [2.76, 0.25]]) { const o = new OscillatorNode(ctx, { type: 'sine', frequency: f * k }), h = new GainNode(ctx, { gain: a }); o.connect(h); h.connect(g); o.start(t); o.stop(t + 0.9); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.8); });
+  };
+  sleighSong = () => {
+    if (!ctx || muted || ctx.currentTime < songTo) return;
     const J = [2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 4, 2, 2, 4, 2, 0, 3, 1, 1, 2, 8, 3, 2, 3, 2, 3, 3, 3, 1, 3, 2, 2, 2, 2, 2, 2, 1, 2, 1], END1 = [2, 2, 1, 2, 1, 2, 2, 2, 1, 4, 4, 4], END2 = [4, 2, 4, 2, 3, 2, 1, 2, 0, 8];
     const S = 0.24, t1 = ctx.currentTime + 0.1, sum = new GainNode(ctx, { gain: 0 }); sum.connect(out);
-    const n1 = [...J, ...END1, ...J, ...END2], total = 128 * S;
+    const n1 = [...J, ...END1, ...J, ...END2], total = 128 * S; songTo = t1 + total + 1.5;
     sum.gain.setValueAtTime(0, t1); sum.gain.linearRampToValueAtTime(1, t1 + 5); sum.gain.setValueAtTime(1, t1 + total * 0.7); sum.gain.linearRampToValueAtTime(0, t1 + total + 1);
     bed.gain.setTargetAtTime(0.0001, t1, 0.6); bed.gain.setTargetAtTime(1, t1 + total, 1.5);
     const tone = (f, type, lv) => { const o = new OscillatorNode(ctx, { type, frequency: f }), g = new GainNode(ctx, { gain: 0 }); o.connect(g); g.connect(sum); o.start(t1); o.stop(t1 + total + 1.5); return [o, g.gain, lv]; };
@@ -147,7 +152,7 @@ let sleighSong = () => {}, musicOff = () => true;
   if (!AUTO) {
     GESTURES.forEach((g) => addEventListener(g, gesture, true));
     addEventListener('keydown', (e) => {
-      if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code !== 'KeyM' || e.target.tagName === 'INPUT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       muted = !muted; try { localStorage.atlantisMute = muted ? '1' : ''; } catch {}
       if (ctx) apply();
     }, true);

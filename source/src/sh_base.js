@@ -13,6 +13,8 @@ fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(.06711056
 fn h11(x: f32) -> f32 { return fract(sin(x * 127.1) * 43758.5453); }
 fn h21(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 fn h22(p: vec2f) -> vec2f { var q = fract(vec3f(p.xyx) * vec3f(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+// how much of a place on the eastern shelf is desert (mirrors desertAt in layout.js)
+fn desertAt(p: vec2f) -> f32 { if (p.x < 0.) { return 0.; } let a = atan2(p.y, p.x) * 57.29578; let r = length(p); return ss(-27., -15., a) * (1. - ss(33., 42., a)) * ss(452., 520., r); }
 fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 fn qmul(a: vec4f, b: vec4f) -> vec4f { return vec4f(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); } // b first, then a
 // one camera's view (main, mirror, shadow)
@@ -33,6 +35,11 @@ struct View {
   lodc: vec4f, // LOD reference point; w: 1 / the level's distance scale
   lodb: vec4f, // x: minimum LOD distance (baked maps on Medium/Low: never the finest)
   santa: vec4f, // Father Christmas's sleigh: position, light (0 while away)
+  comet: vec4f, // the star of Bethlehem: position, brightness
+  cdir: vec4f, // where its tail points; w: light of the caravan's torches
+  cara: vec4f, // middle of the caravan; w: half its length
+  cdir2: vec4f, // xy: the way it heads (x, z)
+  spot: array<vec4f, 2>, // lanterns over the game tables: position, brightness
 }
 `;
 // full-screen triangle

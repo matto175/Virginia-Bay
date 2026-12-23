@@ -27,7 +27,7 @@ body:not(.g) canvas { filter: blur(.4vmax) brightness(.75); }
 
 /* menu: one column on the left as wide as the name, over a shade that leaves the city visible on the right */
 #m {
-  position: absolute; inset: 0; display: grid; align-content: center; justify-content: start; padding: 0 var(--x) 3em;
+  z-index: 4; position: absolute; inset: 0; display: grid; align-content: center; justify-content: start; padding: 0 var(--x) 3em;
   background: linear-gradient(90deg, #0b1733cc, #0b173300 65%); transition: opacity .5s, visibility .5s;
 }
 .g #m, .m #s, .l #g, .l #k, .l #h { opacity: 0; visibility: hidden; }
@@ -99,14 +99,48 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   position: absolute; top: 1em; left: 1.2em; margin: 0; font: .75em/1.5 ui-monospace, Consolas, monospace;
   white-space: pre-wrap; text-shadow: 0 1px 3px #000, 0 0 2px #000; pointer-events: none;
 }
-/* calling Father Christmas: a red plate at the bottom, and what he says */
-#x {
-  position: absolute; left: 50%; bottom: 1.2em; display: none; align-items: center; gap: .6em; padding: .6em 1.2em; transform: translateX(-50%);
-  clip-path: var(--cut); background: linear-gradient(#d8323a, #97161f); color: #fff; font-size: 1.1em; white-space: nowrap;
+/* things to do: a row of plates at the bottom; while playing, the game's panel instead */
+#xs, #y { position: absolute; left: 50%; bottom: 1em; display: none; transform: translateX(-50%); }
+.g #xs { display: flex; gap: .5em; max-width: 96vw; }
+#xs button, #y button, .btn {
+  display: flex; align-items: center; justify-content: center; gap: .5em; padding: .6em .95em; clip-path: var(--cut); background: linear-gradient(#1c3a6e, #0b1733); box-shadow: inset 0 0 0 2px #e8bd5a;
+  color: #f2eadb; white-space: nowrap; transition: filter .15s;
 }
-#x b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #97161f; }
-@media (pointer: coarse) { #x b { display: none; } }
-.g #x { display: flex; }
+#xs #x, .btn.go { background: linear-gradient(#d8323a, #97161f); color: #fff; }
+#xs button:hover, #y button:hover, .btn:hover { filter: brightness(1.25); }
+#xs b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #0b1733; }
+@media (pointer: coarse) { #xs b { display: none; } }
+.y #xs { display: none !important; }
+.y #y { display: grid; justify-items: center; gap: .45em; text-align: center; text-shadow: 0 0 .5em #0b1733, 0 0 1em #0b1733; max-width: 96vw; }
+.y #y.m4 { left: auto; right: 4em; top: .8em; bottom: auto; transform: none; z-index: 3; }
+#y1 { font: 700 1.7em/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Constantia, Georgia, serif; color: #fff0c4; text-wrap: balance; }
+#y1:empty, #y2:empty { display: none; }
+#y div { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em; text-shadow: none; }
+#y3:empty { display: none !important; }
+#y .on { background: var(--gold); color: #0b1733; }
+#ar { width: 3.4em; height: 3.4em; fill: #ffd766; stroke: #0b1733; stroke-width: 1.2; }
+canvas.c { cursor: pointer; } canvas.d { cursor: default; }
+/* the tombola */
+#t { position: absolute; inset: 0; display: none; place-items: center; overflow: auto; background: #0b1733b8; z-index: 2; }
+#t input, #t select { font: inherit; padding: .45em .6em; border: 2px solid #e8bd5a; border-radius: .2em; background: #0b1733; color: #f2eadb; min-width: 0; }
+#t input[type=checkbox] { width: 1.2em; height: 1.2em; accent-color: #d8323a; vertical-align: -.2em; }
+.set { display: grid; gap: .8em; width: min(34em, 90vw); padding: 1.8em; clip-path: var(--cut); background: #0b1733f2; box-shadow: inset 0 0 0 2px #e8bd5a; }
+.set h2 { margin: 0; font: 700 2em/1.1 "Palatino Linotype", Palatino, Georgia, serif; color: #fff0c4; }
+.list { display: grid; gap: .45em; } .list div { display: grid; grid-template-columns: 1fr 1.1fr 2.2em; gap: .45em; } .list .x { color: #ff9a94; }
+.game { display: grid; grid-template-columns: minmax(13em, 17em) 1fr; gap: 1.2em; width: min(96vw, 84em); max-height: 100%; padding: 4em 0 1em; box-sizing: border-box; }
+.side { display: grid; gap: .6em; align-content: start; justify-items: stretch; }
+.ball { justify-self: center; display: grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; font-size: 3.6em; line-height: 1; background: radial-gradient(circle at 35% 30%, #ff8d86, #d8323a 45%, #7a0f18); color: #fff; box-shadow: 0 .06em .3em #000a; }
+.pop { animation: pop .5s; } @keyframes pop { 0% { transform: translateY(-1.2em) scale(.5); } 60% { transform: translateY(.1em) scale(1.12); } }
+.msg { min-height: 2.8em; text-align: center; text-wrap: balance; color: #fff0c4; } .self { font-weight: 400; }
+.prz { margin: 0; padding: 0; list-style: none; } .prz li { display: flex; justify-content: space-between; gap: 1em; padding: .28em .5em; border-bottom: 1px solid #e8bd5a55; } .prz .on { background: #e8bd5a; color: #0b1733; }
+.main { display: grid; gap: .9em; align-content: start; min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19em, 1fr)); gap: .8em; }
+.pl { padding: .6em; background: #7a0f18e6; border-radius: .3em; } .cpu { background: #1c3a6ee6; } .pl h3 { margin: 0 0 .35em; font-size: 1em; }
+.card { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; padding: 3px; margin-top: .35em; background: #b3761f; border-radius: .2em; }
+.card > * { display: grid; place-items: center; height: 1.9em; background: #efe2c4; color: #0b1733; font-style: normal; font-weight: 700; border-radius: 0; }
+.card .n { background: #fffaf0; } .card .hot { background: #ffd766; } .card .on { background: radial-gradient(circle, #d8323a 58%, #fffaf0 62%); color: #fff; }
+.board { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; } .board i { display: grid; place-items: center; height: 1.7em; font-style: normal; font-size: .85em; background: #0b1733cc; color: #f2eadb99; } .board .on { background: #e8bd5a; color: #0b1733; } .board .now { background: #d8323a; color: #fff; }
+@media (max-width: 760px) { .board { grid-template-columns: repeat(15, 1fr); } }
 #n {
   position: absolute; left: 50%; top: 9%; max-width: 86%; transform: translateX(-50%); text-align: center; text-wrap: balance; pointer-events: none;
   font: 700 2.3em/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Constantia, Georgia, serif; color: #fff0c4; text-shadow: 0 .06em 0 #0b1733, 0 0 .5em #0b1733, 0 0 1em #0b1733;
@@ -138,13 +172,17 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
       <span><b>Rotella</b>Velocità</span>
       <span><b>1</b>–<b>9</b>Panorami</span>
       <span><b>B</b>Chiama Babbo Natale</span>
+      <span><b>G</b>Guida la slitta</span>
+      <span><b>R</b>Re Magi</span>
+      <span><b>T</b>Tris</span>
+      <span><b>O</b>Tombola</span>
       <span><b>V</b>Cattura il mouse</span>
       <span><b>H</b>Statistiche</span>
       <span><b>C</b>Attraversa i muri</span>
       <span><b>M</b>Musica</span>
       <span><b>Esc</b>Menu</span>
     </p>
-    <p id=h>Tieni il dito giù per volare, fallo scorrere per girare, aggiungi un secondo dito per andare più veloce. Il pulsante rosso chiama Babbo Natale.</p>
+    <p id=h>Tieni il dito giù per volare, fallo scorrere per girare, aggiungi un secondo dito per andare più veloce. I pulsanti in basso chiamano Babbo Natale e aprono i giochi.</p>
     <p id=f>
       <a href=https://github.com/Noniv/atlantis target=_blank><svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
       <a href=https://ko-fi.com/noniv target=_blank><svg viewBox="0 0 24 24"><path fill-rule=evenodd d="M2 5h16.5a4.5 4.5 0 0 1 0 9H17a6 6 0 0 1-6 5H8a6 6 0 0 1-6-6zM17 8v3h1.5a1.5 1.5 0 0 0 0-3zM9.5 15.5 5.9 12a2.2 2.2 0 0 1 3.6-2.5 2.2 2.2 0 0 1 3.6 2.5z"/></svg>Support on Ko-fi</a>
@@ -152,7 +190,21 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   </div>
 </div>
 <button id=o aria-label=Menu>≡</button>
-<button id=x><b>B</b>Chiama Babbo Natale</button>
+<div id=xs>
+  <button id=x><b>B</b>Chiama Babbo Natale</button>
+  <button id=xg><b>G</b>Guida la slitta</button>
+  <button id=xr><b>R</b>Segui i Re Magi</button>
+  <button id=xt><b>T</b>Tris</button>
+  <button id=xo><b>O</b>Tombola</button>
+</div>
+<div id=t></div>
+<div id=y>
+  <svg id=ar viewBox="0 0 24 24" aria-hidden=true><path d="M12 2l8 18-8-4.5L4 20z"/></svg>
+  <p id=y1 role=status></p>
+  <p id=y2></p>
+  <div id=y3></div>
+  <button id=y0>Esci dal gioco (Esc)</button>
+</div>
 <p id=n role=status></p>
 <pre id=i></pre>
 <script>
