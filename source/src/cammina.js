@@ -30,7 +30,7 @@ function walkFrame(dt, t) {
   }
   // jumping
   if (hop && !H.air) { H.air = true; H.vy = 4.7; } hop = 0; if (H.air) { H.vy -= 13 * dt; H.y += H.vy * dt; act = ACT.BALANCE; k = 1; if (H.y <= H.fy && H.vy < 0) { H.y = H.fy; H.air = false; snowPuff(H.x, H.y + 0.05, H.z, 10); } }
-  if (H.wind > 0) { H.wind -= dt; act = ACT.THROW; k = clamp(1 - H.wind / 0.5, 0.05, 1); if (H.wind <= 0.18 && H.aim) { const a = H.aim; H.aim = null; throwAt(H, a[0], a[1], a[2]); } }
+  if (H.wind > 0) { H.wind -= dt; act = ACT.THROW; k = clamp(1 - H.wind / 0.5, 0.05, 1); if (H.wind <= 0.18 && H.aim) { const a = H.aim; H.aim = null; throwAt(H, a[0], a[1], a[2], H.loose); } }
   else if (H.hurt > 0) { H.hurt -= dt; act = ACT.LAUGH; k = 1; } else if (H.joy > 0) { H.joy -= dt; act = ACT.CHEER; k = 1; } else if (H.hi > 0) { H.hi -= dt; act = ACT.WAVE; k = 1; }
   else if (!H.air && sleighAt() === 0 && H.v < 0.3 && hypot(sky3[0] - H.x, sky3[1] - H.y, sky3[2] - H.z) < 150) { act = ACT.UP; k = 1; }
   if (H.v > 5.4 && !H.air && Math.random() < dt * 9) snowPuff(H.x, H.y + 0.03, H.z, 2);
@@ -41,8 +41,8 @@ function walkFrame(dt, t) {
   // the camera: turned by dragging; behind her again a moment after, while she walks
   WC.a -= mdx * 0.0045; WC.p = clamp(WC.p + mdy * 0.0035, -0.42, 1.25); if (mdx || mdy) WC.free = 1.6; if (mdx || mdy) sLook = 0; mdx = mdy = 0; WC.free -= dt;
   if (BT.on) { const c = foesAt(); WC.a += angd(atan2(c[0] - H.x, c[1] - H.z), WC.a) * (1 - exp(-dt * 1.6)); }
-  else if (WC.free < 0 && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 1.1 : 1.5))); WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
-  if (sLook > 0) { sLook -= dt; if (sleighAt() === 0) { const X = sky3[0] - H.x, Z = sky3[2] - H.z; if (abs(angd(atan2(X, Z), WC.a)) < 1.2) WC.p += (clamp(0.12 - atan2(sky3[1] - H.y, hypot(X, Z)) * 0.8, -0.42, 0.2) - WC.p) * (1 - exp(-dt * 2)); } }
+  else if (WC.free < 0 && sLook <= 0 && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 1.1 : 1.5))); WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
+  if (sLook > 0) { sLook -= dt; const G = gazeAt(); if (G) { const X = G[0] - H.x, Z = G[2] - H.z; if (abs(angd(atan2(X, Z), WC.a)) < 1.2) WC.p += (clamp(0.12 - atan2(G[1] - H.y, hypot(X, Z)) * 0.8, -0.42, 0.2) - WC.p) * (1 - exp(-dt * 2)); } }
   const cp = cos(WC.p), D = BT.on ? 5.4 : WC.d; WC.ty += (H.y + 1.02 - WC.ty) * (WC.cut ? 1 : 1 - exp(-dt * 9)); let d = D;
   for (let q = 0.8; q <= D + 0.2; q += 0.4) { const X = H.x - sin(WC.a) * cp * q, Z = H.z - cos(WC.a) * cp * q, Y = WC.ty + sin(WC.p) * q; surfaceAt(X, Z, Y + 0.5); if (COL[0] - 0.5 > Y + 1.3 || blocked(X, Z, 0.05) && Y < LAND + 2) { d = max(0.9, q - 0.5); break; } }
   WC.now = WC.cut ? d : (WC.now || d) + (d - (WC.now || d)) * (1 - exp(-dt * (d < WC.now ? 14 : 2.5))); d = WC.now;
@@ -65,7 +65,7 @@ function tapScene(px, py) {
 }
 // throw a snowball at a place, or at a child, a little ahead of where it is going
 function hurl(p, e) {
-  const H = HERO; if (H.wind > 0) return; if (!e && !p) { let b = 0.5; for (const o of KD) { const d = near2(H, o.x, o.z), a = abs(angd(atan2(o.x - H.x, o.z - H.z), WC.a)); if (d < 20 && a < b) { b = a; e = o; } } if (!e) p = [H.x + 11 * sin(WC.a), H.y, H.z + 11 * cos(WC.a)]; }
+  const H = HERO; if (H.wind > 0 || BT.on && (F[TIME] < H.load || BT.t > 60)) return; H.load = F[TIME] + 0.95; H.loose = 0; if (!e && !p) { let b = 0.5; for (const o of KD) { const d = near2(H, o.x, o.z), a = abs(angd(atan2(o.x - H.x, o.z - H.z), WC.a)); if (d < 20 && a < b) { b = a; e = o; } } H.loose = BT.on ? 0.8 : 0; if (!e) p = [H.x + 11 * sin(WC.a), H.y, H.z + 11 * cos(WC.a)]; }
   if (e) { const d = near2(H, e.x, e.z) / BALL_V + 0.3, v = e.v; p = [e.x + (e.hx || 0) * v * d * 0.9, e.y + 0.75, e.z + (e.hz || 0) * v * d * 0.9]; }
   H.aim = p; H.wind = 0.5; H.yaw = atan2(p[0] - H.x, p[2] - H.z);
 }
@@ -76,7 +76,11 @@ function bubble(e, text, s = 3.5) { if (menu || PM && PM !== WALK && PM !== BALL
 function moveBubbles(dt) {
   const U = UB[V_MAIN], show = !menu && (!PM || PM === WALK || PM === BALLGAME);
   for (const q of BUB) {
-    q.t -= dt; const e = q.e; let on = show && e && q.t > 0; if (on) { const x = e.x, y = e.y + 1.62 * (e.size || 1), z = e.z, w = U[3] * x + U[7] * y + U[11] * z + U[15], X = (U[0] * x + U[4] * y + U[8] * z + U[12]) / w, Y = (U[1] * x + U[5] * y + U[9] * z + U[13]) / w; on = w > 0.5 && w < 45 && abs(X) < 1.05 && abs(Y) < 1.1; if (on) q.b.style.transform = `translate(-50%, -100%) translate(${((X * 0.5 + 0.5) * canvas.offsetWidth).toFixed(1)}px, ${((0.5 - Y * 0.5) * canvas.offsetHeight).toFixed(1)}px)`; }
+    q.t -= dt; const e = q.e; let on = show && e && q.t > 0; if (on) { const x = e.x, y = e.y + 1.62 * (e.size || 1), z = e.z, w = U[3] * x + U[7] * y + U[11] * z + U[15], X = (U[0] * x + U[4] * y + U[8] * z + U[12]) / w, Y = (U[1] * x + U[5] * y + U[9] * z + U[13]) / w; on = w > 0.5 && w < (PM === WALK || PM === BALLGAME ? 32 : 16) && abs(X) < 1.05 && abs(Y) < 1.1; if (on) { // inside the page, clear of the buttons and of the other bubbles
+        const W = canvas.offsetWidth, H = canvas.offsetHeight, w2 = q.b.offsetWidth / 2, h = q.b.offsetHeight, x0 = (X * 0.5 + 0.5) * W; let y1 = max((0.5 - Y * 0.5) * H, h + 10), side = y1 > H * 0.4 && PM === WALK || PM === BALLGAME ? $('wk').offsetWidth + 24 : 10; const x1 = clamp(x0, w2 + 10, max(W - w2 - side, w2 + 10));
+        for (const p of BUB) { if (p === q) break; if (p.on && abs(p.x1 - x1) < p.w2 + w2 + 8 && abs(p.y1 - p.h / 2 - y1 + h / 2) < (p.h + h) / 2 + 12) y1 = p.y1 - p.h - 14; }
+        on = y1 > h + 4 && y1 < H - 80; q.x1 = x1; q.y1 = y1; q.w2 = w2; q.h = h; if (on) { q.b.style.transform = `translate(-50%, -100%) translate(${x1.toFixed(1)}px, ${y1.toFixed(1)}px)`; q.b.style.setProperty('--tip', `${clamp(x0 - x1, 16 - w2, w2 - 16).toFixed(0)}px`); }
+      } }
     if (on !== q.on) { q.on = on; q.b.classList.toggle('on', !!on); }
   }
 }
@@ -90,7 +94,7 @@ function chat(e) {
 }
 function meet(e) { HERO.yaw = atan2(e.x - HERO.x, e.z - HERO.z); HERO.hi = 1.6; e.cool = 0; const first = !e.friend; start_(e, 'greet', 3.4); chat(e); e.friend++; e.cool = F[TIME] + 12; if (first) { AL.friends = min(99, AL.friends + 1); keepAlbum(); chime([7, 12], 0.09, 0.08); if (AL.friends >= 5) finish('amici'); } }
 function ballHit(e, by, t) {
-  chime([-5], 0, 0.07); if (e === HERO) { HERO.hurt = 1; if (BT.on) { BT.got++; tell(oneOf(['Colpita!', 'Splash!', 'Brrr, che freddo!']), 1.2); } return; }
+  chime([-5], 0, 0.07); if (e === HERO) { HERO.hurt = 1; if (BT.on && BT.safe - BT.t < 2.5) return; if (BT.on) { BT.safe = BT.t; BT.got++; tell(oneOf(['Colpita!', 'Splash!', 'Brrr, che freddo!']), 1.2); } return; }
   e.hurt = 1.1; e.y0 = 0; if (by === HERO) { if (BT.on) { if (e.foe) { BT.n++; e.wind = 1.6; bubble(e, oneOf(['Ahah! Presa in pieno!', 'Uh, che mira!', 'Ancora!', 'Mi hai colpito!']), 1.8); } } else { bubble(e, oneOf(['Ehi! Adesso tocca a me!', 'Ahah, che mira!', 'Ti prendo!']), 2.2); if (e.play > 0.25) { start_(e, 'balls', 8); e.mate = HERO; e.wind = 1.1; } } }
 }
 
@@ -98,18 +102,19 @@ function ballHit(e, by, t) {
 const BT = { on: false, t: 0, n: 0, got: 0, foes: [] }, ARENA = (() => { const s = SPOKES[1]; return { x: 262 * cos(s), z: 262 * sin(s), dx: cos(s), dz: sin(s) }; })();
 const foesAt = () => { let x = 0, z = 0; for (const e of BT.foes) { x += e.x; z += e.z; } return [x / BT.foes.length, z / BT.foes.length]; };
 function startMatch() {
-  endMatch(); const A = ARENA; placeHero(A.x, A.z, atan2(A.dx, A.dz)); BT.foes = KD.slice().sort((a, b) => b.play + b.bold - a.play - a.bold).slice(0, 5); Object.assign(BT, { on: true, t: 63, n: 0, got: 0 });
-  BT.foes.forEach((e, i) => { const r = 7.6 + (i % 2) * 2.2, l = (i - 2) * 2.3; e.back = [e.x, e.z]; e.x = A.x + A.dx * r - A.dz * l; e.z = A.z + A.dz * r + A.dx * l; e.y = e.fy = footAt(e.x, e.z); e.foe = 1; e.lat = l; e.wind = 3.4 + i * 0.5; e.yaw = atan2(-A.dx, -A.dz); e.stuck = 0; e.spot = null; e.duck = 0; });
+  endMatch(); const A = ARENA; placeHero(A.x, A.z, atan2(A.dx, A.dz)); BT.foes = KD.slice().sort((a, b) => b.play + b.bold - a.play - a.bold).slice(0, 5); Object.assign(BT, { on: true, gap: 99, safe: 99, t: 63, n: 0, got: 0 });
+  BT.foes.forEach((e, i) => { const r = 7.6 + (i % 2) * 2.2, l = (i - 2) * 2.3; e.back = [e.x, e.z]; e.x = A.x + A.dx * r - A.dz * l; e.z = A.z + A.dz * r + A.dx * l; e.y = e.fy = footAt(e.x, e.z); e.foe = 1; e.lat = l; e.wind = 6.5 + i * 1.1; e.yaw = atan2(-A.dx, -A.dz); e.stuck = 0; e.spot = null; e.duck = 0; });
   WC.p = 0.16; tell('Pronti… palle di neve!', 2.6);
 }
 function endMatch() { for (const e of BT.foes) { e.foe = 0; [e.x, e.z] = e.back; e.y = e.fy = footAt(e.x, e.z) || LAND; start_(e, 'idle', 1); } BT.foes = []; BT.on = false; }
 // a child in the match: keeps moving, winds up in full view, throws ahead of her, dodges what it sees coming
 function foeMind(e, dt, t) {
-  const A = ARENA; let tx = null, tz = 0, sp = 0, act = 0, k = 0; e.wind -= dt; if (BT.t <= 0) return [null, 0, 0, BT.n > 6 ? ACT.CHEER : ACT.WAVE, 1];
+  const A = ARENA; let tx = null, tz = 0, sp = 0, act = 0, k = 0; e.wind -= dt; if (BT.t <= 0) return [null, 0, 0, BT.n >= 10 ? ACT.CHEER : ACT.WAVE, 1];
   if (!e.spot || near2(e, e.spot[0], e.spot[1]) < 0.4 || (e.pause || 0) < 0) { const r = 6.8 + 4.4 * Math.random(), l = clamp(e.lat + (Math.random() - 0.5) * 5, -6, 6); e.spot = [A.x + A.dx * r - A.dz * l, A.z + A.dz * r + A.dx * l]; e.pause = 1 + 2 * Math.random(); } e.pause -= dt;
   for (const b of BALLS) if (b.on && b.by === HERO && !b[e.n]) { const d = near2(e, b.x, b.z); if (d < 5.5 && (e.x - b.x) * b.vx + (e.z - b.z) * b.vz > 0) { b[e.n] = 1; if (Math.random() < 0.1 + 0.16 * e.bold) e.duck = 0.6; } }
   if ((e.duck -= dt) > 0) { act = ACT.CROUCH; k = 1; } else if (e.wind < 0.7) { act = ACT.THROW; k = clamp((0.7 - e.wind) / 0.7 * 0.6, 0.03, 1); } else { [tx, tz] = e.spot; sp = 3.1; }
-  if (e.wind < 0) { const d = near2(e, HERO.x, HERO.z) / BALL_V, m = 2.1 - 0.9 * e.bold; throwAt(e, HERO.x + (HERO.hx || 0) * HERO.v * d, HERO.y + 0.7, HERO.z + (HERO.hz || 0) * HERO.v * d, m); e.wind = 3 + 3 * Math.random(); }
+  if (e.wind < 0 && (BT.gap - BT.t < 1.5 || BT.safe - BT.t < 2)) e.wind = 0.9 + Math.random(); // one at a time, and not at someone just hit
+  if (e.wind < 0) { BT.gap = BT.t; const d = near2(e, HERO.x, HERO.z) / BALL_V, m = 2.1 - 0.9 * e.bold; throwAt(e, HERO.x + (HERO.hx || 0) * HERO.v * d, HERO.y + 0.7, HERO.z + (HERO.hz || 0) * HERO.v * d, m); e.wind = 3 + 3 * Math.random(); }
   return [tx, tz, sp, act, k];
 }
 function matchFrame(dt) {
@@ -117,7 +122,7 @@ function matchFrame(dt) {
   const b = +store('vbNeve') || 0; $('y2').textContent = BT.t > 0 ? `${go ? `Tempo ${ceil(BT.t)}` : `${mob ? 'Tocca' : 'Clicca'} un bambino per tirare`} · Colpita ${BT.got} ${BT.got === 1 ? 'volta' : 'volte'}${b ? ` · Record ${b}` : ''}` : 'Ancora una partita?';
   // she stays on her side
   const A = ARENA, d = (HERO.x - A.x) * A.dx + (HERO.z - A.z) * A.dz; if (d > 3) { HERO.x -= A.dx * (d - 3); HERO.z -= A.dz * (d - 3); }
-  if (was > 0 && BT.t <= 0) { const rec = BT.n > b; if (rec) store('vbNeve', BT.n); HERO.joy = 4; tell(`${BT.n} colpi a segno!${rec ? ' È il tuo record!' : ''}`, 6); chime([0, 4, 7, 12, 16], 0.12); fireShow(5, A.x + A.dx * 60, A.z + A.dz * 60, 60, 20); if (BT.n >= 6) finish('neve'); }
+  if (was > 0 && BT.t <= 0) { const rec = BT.n > b; if (rec) store('vbNeve', BT.n); HERO.joy = 4; tell(`${BT.n} colpi a segno!${rec ? ' È il tuo record!' : ''}`, 6); chime([0, 4, 7, 12, 16], 0.12); fireShow(5, A.x + A.dx * 60, A.z + A.dz * 60, 60, 20); if (BT.n >= 10) finish('neve'); }
 }
 
 // ---- travelling: the camera rises, crosses the city and comes down

@@ -1,4 +1,5 @@
 // Bundles src/*.js into the single self-contained ../index.html
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync, deflateRawSync } from 'node:zlib';
 import path from 'node:path';
@@ -14,6 +15,7 @@ if (dev) FILES.push('dev.js');
 
 let js = FILES.map((f) => readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');
 const tpl = readFileSync(path.join(here, 'template.html'), 'utf8');
+const id = createHash('sha256').update(js).update(tpl).digest('hex').slice(0, 12); if (!dev) writeFileSync(path.join(here, '..', 'versione.txt'), id + '\n'); // the page compares itself with this file
 // everything runs inside one async function; startup errors are shown on screen
 const wrap = (body) => `(async()=>{${body}\n})().catch(e=>{console.error(e);window.__err=e.message;document.body.className='l e';document.getElementById('s').textContent=(e.cause?'':'Non riesco ad avviare la città: ')+e.message});`;
 
@@ -45,6 +47,7 @@ if (readable) {
   const css = (_, s) => '<style>' + transformSync(s, { loader: 'css', minify: true }).code.trim();
   html = tpl.replace(/<style>([^]*?)(?=<\/style>)/, css).replace(/>\s+</g, '><').replace('/*SCRIPT*/', () => code).replace(/<script>\s+/, '<script>').replace(/\s+<\/script>/, '</script>');
 }
+html = html.replace("'BUILD_ID'", `'${id}'`);
 writeFileSync(path.join(here, '..', out), html);
 const bytes = Buffer.byteLength(html), gz = gzipSync(Buffer.from(html), { level: 9 }).length;
 console.log(`${out}: ${bytes.toLocaleString('en')} bytes (${(bytes / 1000).toFixed(1)} kB)${readable ? ' (readable)' : unpacked ? ' (minified, not packed)' : ' (packed)'}, ${(gz / 1000).toFixed(1)} kB gzipped`);

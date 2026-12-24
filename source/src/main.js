@@ -547,7 +547,7 @@ function tune() {
   if (to !== was) { keep('vbNatale', [LV, to < top ? to | 0 : '']); resize(); }
 }
 // called: for a few seconds the view rises towards the sleigh by itself, unless the player turns it
-function lookUp(dt) { sLook -= dt; if (sleighAt()) return 0; const X = sky3[0] - F[CX], Z = sky3[2] - F[CZ]; if (abs(angd(atan2(X, -Z), F[YAW])) > 1.1) return 0; return (clamp(atan2(sky3[1] - F[CY], hypot(X, Z)), -0.2, 0.75) - F[PIT]) * (1 - exp(-dt * 1.8)); }
+function lookUp(dt) { sLook -= dt; const G = gazeAt(); if (!G) return 0; const X = G[0] - F[CX], Z = G[2] - F[CZ]; if (abs(angd(atan2(X, -Z), F[YAW])) > 1.1) return 0; return (clamp(atan2(G[1] - F[CY], hypot(X, Z)), -0.2, 0.75) - F[PIT]) * (1 - exp(-dt * 1.8)); }
 function stats(dtr) {
   hN++; if (dtr > hMax) hMax = dtr; F[HUDT] += dtr / 1000; if (F[HUDT] <= 0.5) return;
   let s = `${(hN / F[HUDT]).toFixed(0)} fps · worst frame ${hMax.toFixed(1)} ms · GPU ${(gpuMs[NP] * SLOW).toFixed(2)} ms · ${W}x${H}${W < DW ? ` (${(100 * W / DW).toFixed(0)}% of ${DW}x${DH})` : ''} · ${LVN[LV]}\n`; for (let i = 0; i < NP; i++) s += `${PASSES[i]} ${gpuMs[i].toFixed(2)}  `; info.textContent = s + `\n${F[CX].toFixed(0)}, ${F[CY].toFixed(0)}, ${F[CZ].toFixed(0)} · yaw ${(((F[YAW] / DEG) % 360 + 360) % 360).toFixed(0)}° pitch ${(F[PIT] / DEG).toFixed(0)}° · speed ${(12.5 * spd).toFixed(spd < 0.8 ? 2 : 1)} m/s${solid ? '' : ' · collision off (C)'}`; F[HUDT] = 0; hN = 0; hMax = 0;

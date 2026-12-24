@@ -9,6 +9,7 @@ const gifts = Array.from({ length: S_GIFTS }, () => new Float64Array(8));
 // golden dust behind the sleigh: position, birth time; a ring the shader reads (sh_snow.js)
 const SPARKS = 700, sparkData = new Float32Array(SPARKS * 4).fill(-1e3); let sparkAt = 0;
 const santaGone = () => sT < 0 && !DR.on;
+let skyPt = null; const lookTo = (x, y, z, s) => { skyPt = [x, y, z]; sLook = s; }, gazeAt = () => skyPt || (sleighAt() === 0 ? sky3 : null); // where the view turns up to: fireworks, or the sleigh
 let sLook = 0; // seconds for which the view may turn up towards him by itself
 let sAuto = false, sNext = 45, sFlyby = 0; // flying by himself; when he comes next
 // near: he was called, and passes close to the camera, even if he is already in the sky. Otherwise a tour over the roofs
@@ -27,7 +28,7 @@ function callSanta(near = true) {
   for (const d of [170, 420, 800, 1300]) P.push([SUN[0] * d, 118 + SUN[1] * d * 1.05, SUN[2] * d]);
   // keep the way clear of the great tree
   P.forEach((p, i) => { const d = hypot(p[0], p[2]); if (d < 30 && p[1] < 140) { const k = 30 / max(d, 1e-3); p[0] *= k; p[2] *= k; } sPath.set(p, i * 3); });
-  if (near) sLook = 9; sLen = P.length; sT = 0; sSaid = near ? 0 : 1; sAuto = !near; sFlyby = sLen - 14; // the path point next to the camera
+  if (near) { sLook = 9; skyPt = null; } sLen = P.length; sT = 0; sSaid = near ? 0 : 1; sAuto = !near; sFlyby = sLen - 14; // the path point next to the camera
   gifts.forEach((g, i) => { if (near && g[6] === 2) return; g[6] = 1; g[7] = (near ? sFlyby + i * 0.28 : 3.4 + i * 0.75) * S_KEY; hideAt(SANTA.gift + i); hideAt(SANTA.chute + i); });
 }
 // present i let go at (x, y, z), to land at (tx, tz)
