@@ -49,7 +49,7 @@ function stepOn(e, dx, dz, d) {
 // ---- finding the way: A* on squares of 2 m over the city, their heights worked out when first asked for
 const NAV = 230, NAVN = NAV * 2 + 1, navH = new Float32Array(NAVN * NAVN).fill(Infinity); let navG = null, navP = null;
 const navY = (i, j) => { const o = j * NAVN + i; if (navH[o] === Infinity) { const x = (i - NAV) * 2, z = (j - NAV) * 2; navH[o] = blocked(x, z, 0.4) ? NaN : footAt(x, z); } return navH[o]; };
-function findWay(x0, z0, x1, z1, most = 26000) {
+function findWay(x0, z0, x1, z1, most = 70000) {
   const I = (v) => clamp(round(v / 2) + NAV, 1, NAVN - 2), near = (x, z) => { const a = I(x), b = I(z); for (let r = 0; r < 5; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (max(abs(i), abs(j)) === r && a + i > 0 && b + j > 0 && a + i < NAVN - 1 && b + j < NAVN - 1 && ok(navY(a + i, b + j))) return (b + j) * NAVN + a + i; return -1; };
   const A = near(x0, z0), B = near(x1, z1); if (A < 0 || B < 0) return null; if (!navG) { navG = new Float32Array(NAVN * NAVN); navP = new Int32Array(NAVN * NAVN); } navG.fill(1e9);
   const bx = B % NAVN, bz = B / NAVN | 0, H = (o) => { const a = abs(o % NAVN - bx), b = abs((o / NAVN | 0) - bz); return max(a, b) + 0.414 * min(a, b); };
@@ -66,6 +66,24 @@ function findWay(x0, z0, x1, z1, most = 26000) {
   // straighten: skip points that can be seen from the last one kept
   const sees = (p, q) => { const l = hypot(q[0] - p[0], q[1] - p[1]), n = ceil(l); let y = footAt(p[0], p[1]); for (let i = 1; i <= n; i++) { const x = p[0] + (q[0] - p[0]) * i / n, z = p[1] + (q[1] - p[1]) * i / n, f = footAt(x, z); if (f !== f || abs(f - y) > 1.1 || blocked(x, z, 0.5)) return false; y = f; } return true; };
   const O = []; for (let i = 0; i < W.length - 1;) { let j = min(W.length - 1, i + 24); while (j > i + 1 && !sees(i ? W[i] : [x0, z0], W[j])) j--; O.push(W[j]); i = j; } return { way: O, whole: best === B };
+}
+
+// ---- every square that can be reached on foot from the avenue, found a few hundred at a time while the city runs: whoever comes
+// down from the sky lands on one of these, never on a roof, a tree or an islet with no bridge
+let reach = null, front = null, frontAt = 0; const navI = (v) => clamp(round(v / 2) + NAV, 1, NAVN - 2);
+function spread(most) {
+  if (!reach) { reach = new Uint8Array(NAVN * NAVN); const o = navI(171) * NAVN + navI(0); reach[o] = 1; front = [o]; }
+  while (frontAt < front.length && most-- > 0) {
+    const o = front[frontAt++], i = o % NAVN, j = o / NAVN | 0, y = navH[o] === Infinity ? navY(i, j) : navH[o]; if (i < 1 || j < 1 || i > NAVN - 2 || j > NAVN - 2) continue;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (j + b) * NAVN + i + a; if (reach[q]) continue; const Y = navY(i + a, j + b); if (Y === Y && abs(Y - y) <= 1.9) { reach[q] = 1; front.push(q); } }
+  }
+}
+// the nearest point to (x, z) where she can stand and walk away from
+function landAt(x, z) {
+  const far = hypot(x, z) > 450; if (far) { const y = footAt(x, z); if (ok(y) && y < 45 && !blocked(x, z, 0.4) && [0, 1, 2, 3].every((k) => ok(goAt(x + 1.2 * cos(k * PI / 2), z + 1.2 * sin(k * PI / 2), y)))) return [x, z]; }
+  spread(1e9); const a = navI(x), b = navI(z), good = (o, X, Z) => { const y = navH[o]; return [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([p, q]) => ok(goAt(X + p, Z + q, y))).length > 2; }; let best = null, d = 1e9;
+  for (let r = 0; r < NAVN && (r - 1) * 2 < d; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += abs(i) === r ? 1 : 2 * r || 1) { const p = a + i, q = b + j; if (p < 1 || q < 1 || p > NAVN - 2 || q > NAVN - 2) continue; const o = q * NAVN + p; if (!reach[o]) continue; const X = (p - NAV) * 2, Z = (q - NAV) * 2, l = hypot(X - x, Z - z); if (l < d && good(o, X, Z)) { d = l; best = [X, Z]; } }
+  return best || [1.4, 171];
 }
 
 // ---- the children's minds. Each looks round a few times a second, weighs what it could do by what is near, by its nature

@@ -9,7 +9,8 @@ function placeHero(x, z, yaw = HERO.yaw) {
 }
 // go to (x, z), then do something
 function walkTo(x, z, then = null) {
-  const near = near2(HERO, x, z), inCity = hypot(x, z) < 455 && hypot(HERO.x, HERO.z) < 455, r = inCity && near > 3 ? findWay(HERO.x, HERO.z, x, z) : null, P = r ? r.way : [[x, z]]; if (!P.length) return;
+  const near = near2(HERO, x, z), inCity = hypot(x, z) < 455 && hypot(HERO.x, HERO.z) < 455, r = inCity && near > 3 ? findWay(HERO.x, HERO.z, x, z) : null, P = r ? r.way : [[x, z]]; if (!P.length) { tell('Lì non si arriva a piedi: prova a volare!', 2.5); return; }
+  if (r && !r.whole && near2({ x: P[P.length - 1][0], z: P[P.length - 1][1] }, x, z) > 6) tell('Fin là non si arriva a piedi: mi avvicino!', 2.5);
   const e = P[P.length - 1]; Object.assign(WAYP, { P, ghost: 0, slow: 0, i: 0, x: e[0], z: e[1], then, t: 0, run: near > 13 });
 }
 function walkFrame(dt, t) {
@@ -28,6 +29,8 @@ function walkFrame(dt, t) {
     const x0 = H.x, z0 = H.z; for (let m = ceil(H.v * dt / 0.3), i = 0; i < m; i++) if (!stepOn(H, dx, dz, H.v * dt / m)) { H.v = 0; break; }
     H.yaw += angd(atan2(H.hx, H.hz), H.yaw) * (1 - exp(-dt * 11)); if (WAYP.P) { WAYP.slow = hypot(H.x - x0, H.z - z0) < 0.4 * sp * dt ? (WAYP.slow || 0) + dt : 0; if (WAYP.slow > 0.5) { WAYP.slow = 0; if (WAYP.P.length > 1 || near2(H, WAYP.x, WAYP.z) < 3) WAYP.ghost = 0.9; else WAYP.P = null; } }
   }
+  // shut in on every side: out to the nearest open ground
+  if (sp && H.v < 0.3 && !WAYP.P) { if ((H.shut = (H.shut || 0) + dt) > 0.8) { H.shut = 0; let free = 0; for (let k = 0; k < 8; k++) free += ok(goAt(H.x + 0.5 * cos(k * PI / 4), H.z + 0.5 * sin(k * PI / 4), H.y)); if (free < 2) { const p = landAt(H.x, H.z), a = WC.a; placeHero(p[0], p[1]); WC.a = a; } } } else H.shut = 0;
   // jumping
   if (hop && !H.air) { H.air = true; H.vy = 4.7; } hop = 0; if (H.air) { H.vy -= 13 * dt; H.y += H.vy * dt; act = ACT.BALANCE; k = 1; if (H.y <= H.fy && H.vy < 0) { H.y = H.fy; H.air = false; snowPuff(H.x, H.y + 0.05, H.z, 10); } }
   if (H.wind > 0) { H.wind -= dt; act = ACT.THROW; k = clamp(1 - H.wind / 0.5, 0.05, 1); if (H.wind <= 0.18 && H.aim) { const a = H.aim; H.aim = null; throwAt(H, a[0], a[1], a[2], H.loose); } }
@@ -39,14 +42,16 @@ function walkFrame(dt, t) {
   // a present that has come down: she opens it
   for (let i = 0; i < S_GIFTS; i++) { const g = gifts[i]; if (g[6] === 3 && near2(H, g[0], g[2]) < 1.3) { g[6] = 0; hideAt(SANTA.gift + i); puff(g[0], g[1] + 0.5, g[2], 60, 1.6, t); chime([0, 4, 7, 12], 0.08, 0.1); H.joy = 1.6; tell(oneOf(SURPRISE), 3.5); rocket(g[0], g[1] + 48, g[2], oneOf([3, 4, 1])); } }
   // the camera: turned by dragging; behind her again a moment after, while she walks
-  WC.a -= mdx * 0.0045; WC.p = clamp(WC.p + mdy * 0.0035, -0.42, 1.25); if (mdx || mdy) WC.free = 1.6; if (mdx || mdy) sLook = 0; mdx = mdy = 0; WC.free -= dt;
+  WC.a -= mdx * 0.0045; WC.p = clamp(WC.p + mdy * 0.0035, -0.42, 1.25); if (mdx || mdy) WC.free = 1.6; const mdx0 = mdx || mdy; if (mdx0) sLook = 0; mdx = mdy = 0; WC.free -= dt;
   if (BT.on) { const c = foesAt(); WC.a += angd(atan2(c[0] - H.x, c[1] - H.z), WC.a) * (1 - exp(-dt * 1.6)); }
-  else if (WC.free < 0 && sLook <= 0 && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 1.1 : 1.5))); WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
+  else if (WC.free < 0 && sLook <= 0 && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 0.15 + 1.05 * max(0, f) / (hypot(f, s) || 1) : 1.5))); WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
+  if (mdx0) WC.up = 0; else if (sLook > 0) WC.up = 1; else if (WC.up) { WC.p += (0.2 - WC.p) * (1 - exp(-dt * 1.4)); if (abs(WC.p - 0.2) < 0.01) WC.up = 0; } // done looking: down again
   if (sLook > 0) { sLook -= dt; const G = gazeAt(); if (G) { const X = G[0] - H.x, Z = G[2] - H.z; if (abs(angd(atan2(X, Z), WC.a)) < 1.2) WC.p += (clamp(0.12 - atan2(G[1] - H.y, hypot(X, Z)) * 0.8, -0.42, 0.2) - WC.p) * (1 - exp(-dt * 2)); } }
   const cp = cos(WC.p), D = BT.on ? 5.4 : WC.d; WC.ty += (H.y + 1.02 - WC.ty) * (WC.cut ? 1 : 1 - exp(-dt * 9)); let d = D;
   for (let q = 0.8; q <= D + 0.2; q += 0.4) { const X = H.x - sin(WC.a) * cp * q, Z = H.z - cos(WC.a) * cp * q, Y = WC.ty + sin(WC.p) * q; surfaceAt(X, Z, Y + 0.5); if (COL[0] - 0.5 > Y + 1.3 || blocked(X, Z, 0.05) && Y < LAND + 2) { d = max(0.9, q - 0.5); break; } }
   WC.now = WC.cut ? d : (WC.now || d) + (d - (WC.now || d)) * (1 - exp(-dt * (d < WC.now ? 14 : 2.5))); d = WC.now;
-  const off = 0.35, x = H.x - sin(WC.a) * cp * d - cos(WC.a) * off, z = H.z - cos(WC.a) * cp * d + sin(WC.a) * off, y = max(WC.ty + 0.35 + sin(WC.p) * d, floorAt2(x, z, WC.ty + 1) + 0.35);
+  const roof = (d) => floorAt2(H.x - sin(WC.a) * cp * d - cos(WC.a) * 0.35, H.z - cos(WC.a) * cp * d + sin(WC.a) * 0.35, WC.ty + 1) - (WC.ty + sin(WC.p) * d); while (d > 0.5 && roof(d) > 1) d -= 0.25; WC.now = d; // never up on a wall or a roof behind her
+  const off = 0.35, x = H.x - sin(WC.a) * cp * d - cos(WC.a) * off, z = H.z - cos(WC.a) * cp * d + sin(WC.a) * off, y0 = WC.ty + 0.35 + sin(WC.p) * d, y = clamp(floorAt2(x, z, WC.ty + 1) + 0.35, y0, y0 + 1.3);
   P6[0] = x; P6[1] = y; P6[2] = z; P6[3] = H.x - cos(WC.a) * off + sin(WC.a) * 1.2; P6[4] = WC.ty + 0.25 - sin(WC.p) * 0.9 + max(0, -WC.p - 0.05) * 5; P6[5] = H.z + sin(WC.a) * off + cos(WC.a) * 1.2; aim(); if (WC.cut) { WC.cut = 0; F[RESET] = 1; }
 }
 // the ray through a point of the page: its direction
