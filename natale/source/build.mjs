@@ -7,7 +7,7 @@ import { transformSync } from 'esbuild';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // concatenation order matters
-const FILES = ['math.js', 'quality.js', 'layout.js', 'sh_base.js', 'sh_scene.js', 'sh_light.js', 'sh_fx.js', 'sh_snow.js', 'meshes.js', 'plants.js', 'sdf.js', 'xmas.js', 'figures.js', 'cast.js', 'tavoli.js', 'city.js', 'world.js', 'collide.js', 'santa.js', 'caravan.js', 'giochi.js', 'main.js', 'music.js'];
+const FILES = ['math.js', 'quality.js', 'layout.js', 'sh_base.js', 'sh_scene.js', 'sh_light.js', 'sh_fx.js', 'sh_snow.js', 'meshes.js', 'plants.js', 'sdf.js', 'xmas.js', 'figures.js', 'cast.js', 'tavoli.js', 'bambini.js', 'fuochi.js', 'city.js', 'world.js', 'collide.js', 'santa.js', 'caravan.js', 'cammina.js', 'album.js', 'giochi.js', 'main.js', 'music.js'];
 const dev = process.argv.includes('--dev'), readable = dev || process.argv.includes('--readable'), unpacked = process.argv.includes('--unpacked');
 const out = dev ? 'dev.html' : 'index.html';
 if (dev) FILES.push('dev.js');

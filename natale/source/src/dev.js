@@ -41,7 +41,7 @@
   let benchTS = !QP.has('nots'); // ?nots: benchmark without reading GPU timings back
   addEventListener('keydown', (e) => {
     if (menu || e.repeat) return;
-    if (e.code === 'KeyF' || e.code === 'KeyK') { if (flying) stop(); else start(e.code === 'KeyK'); } else if (/Digit[1-9]/.test(e.code)) stop();
+    if (e.code === 'KeyI' || e.code === 'KeyK') { if (flying) stop(); else start(e.code === 'KeyK'); } else if (/Digit[1-9]/.test(e.code)) stop();
   });
   const c2 = document.createElement('canvas');
   const grab = (crop) => {

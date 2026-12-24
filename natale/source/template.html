@@ -6,9 +6,9 @@
 <!-- Based on Atlantis by Maksymilian Dendura (github.com/Noniv/atlantis), MIT License. Modified as "Virginia Bay": purple interface, Italian text, children playing, animals, viewpoints 7-9. Christmas edition: winter night, snow, great tree, crib, Father Christmas. -->
 <meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=theme-color content=#0b1733>
-<meta name=description content="Una città di Natale da esplorare in volo: i Re Magi, Babbo Natale, il tris e la tombola.">
+<meta name=description content="Una città di Natale da esplorare a piedi e in volo: stelle da trovare, palle di neve, i Re Magi, Babbo Natale, il tris e la tombola.">
 <meta property=og:title content="Virginia Bay di Natale">
-<meta property=og:description content="Una città di Natale da esplorare in volo: i Re Magi, Babbo Natale, il tris e la tombola.">
+<meta property=og:description content="Una città di Natale da esplorare a piedi e in volo: stelle da trovare, palle di neve, i Re Magi, Babbo Natale, il tris e la tombola.">
 <meta property=og:type content=website>
 <meta property=og:url content=https://matto175.github.io/Virginia-Bay/natale/>
 <meta property=og:image content=https://matto175.github.io/Virginia-Bay/natale/anteprima.jpg>
@@ -18,19 +18,19 @@
    l e = failed to start. Palette: marble #f2eadb, gold #e8bd5a, night blue #0b1733 */
 html { background: #0b1733; }
 body {
-  --x: max(6vw, 2em); --cut: polygon(.6em 0, 100% 0, 100% calc(100% - .6em), calc(100% - .6em) 100%, 0 100%, 0 .6em);
+  --w: 100vw; --h: 100vh; --x: max(6vw, 2em); --cut: polygon(.6em 0, 100% 0, 100% calc(100% - .6em), calc(100% - .6em) 100%, 0 100%, 0 .6em);
   --gold: linear-gradient(#fff0c4, #e8bd5a 45%, #b3761f);
   position: fixed; inset: 0; margin: 0; overflow: hidden; background: radial-gradient(at 65%, #2b4f92, #0b1733 75%);
   font: 700 clamp(13px, .6vw + .8vh, 26px)/1.4 system-ui, sans-serif; color: #f2eadb; user-select: none;
 }
 /* a phone held upright gets the whole page turned on its side, so the scene is always landscape */
 @media (orientation: portrait) and (pointer: coarse) {
-  body { right: auto; bottom: auto; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+  body { --w: 100dvh; --h: 100dvw; --x: 2em; right: auto; bottom: auto; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
 }
-canvas { position: absolute; width: 100%; height: 100%; cursor: grab; touch-action: none; transition: filter 1s, opacity 2s; }
-canvas.h { cursor: grabbing; }
-body:not(.g) canvas { filter: blur(.4vmax) brightness(.75); }
-.l canvas { opacity: 0; }
+#c { position: absolute; width: 100%; height: 100%; cursor: grab; touch-action: none; transition: filter 1s, opacity 2s; }
+#c.h { cursor: grabbing; }
+body:not(.g) #c { filter: blur(.4vmax) brightness(.75); }
+.l #c { opacity: 0; }
 
 /* menu: one column on the left as wide as the name, over a shade that leaves the city visible on the right */
 #m {
@@ -87,7 +87,7 @@ button, a { padding: 0; border: 0; background: none; font: inherit; letter-spaci
   color: #0b1733; text-align: center;
 }
 #k b:last-of-type { margin-right: .35em; }
-#h { display: none; }
+#h { display: none; } #gr summary { cursor: pointer; color: #e8bd5a; } #gr[open] { display: grid; gap: .5em; } #gr #f { margin: 0; }
 @media (pointer: coarse) { #k { display: none; } #h { display: block; } }
 /* GitHub on a framed dark plate, Ko-fi lit in its own colour */
 #f { display: flex; gap: .8em; margin-left: auto; white-space: nowrap; }
@@ -108,7 +108,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 }
 /* things to do: a row of plates at the bottom; while playing, the game's panel instead */
 #xs, #y { position: absolute; left: 50%; bottom: 1em; display: none; transform: translateX(-50%); }
-.g #xs { display: flex; gap: .5em; max-width: 96vw; }
+.g #xs { display: flex; gap: .5em; max-width: calc(var(--w) * .96); }
 #xs button, #y button, .btn {
   display: flex; align-items: center; justify-content: center; gap: .5em; padding: .6em .95em; clip-path: var(--cut); background: linear-gradient(#1c3a6e, #0b1733); box-shadow: inset 0 0 0 2px #e8bd5a;
   color: #f2eadb; white-space: nowrap; transition: filter .15s;
@@ -116,25 +116,47 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 #xs #x, .btn.go { background: linear-gradient(#d8323a, #97161f); color: #fff; }
 #xs button:hover, #y button:hover, .btn:hover { filter: brightness(1.25); }
 #xs b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #0b1733; }
-@media (pointer: coarse) { #xs b { display: none; } }
+@media (pointer: coarse) { #xs b, #wk b { display: none; } #xs i { margin-left: .2em; } }
 .y #xs { display: none !important; }
-.y #y { display: grid; justify-items: center; gap: .45em; text-align: center; text-shadow: 0 0 .5em #0b1733, 0 0 1em #0b1733; max-width: 96vw; }
-.y #y.m4 { left: auto; right: 4em; top: .8em; bottom: auto; transform: none; z-index: 3; }
+.y #y { display: grid; justify-items: center; gap: .45em; text-align: center; text-shadow: 0 0 .5em #0b1733, 0 0 1em #0b1733; max-width: calc(var(--w) * .96); }
+.y #y.m4 { left: auto; right: 9.5em; top: .8em; bottom: auto; transform: none; z-index: 3; }
 #y1 { font: 700 1.7em/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Constantia, Georgia, serif; color: #fff0c4; text-wrap: balance; }
 #y1:empty, #y2:empty { display: none; }
 #y div { display: flex; flex-wrap: wrap; justify-content: center; gap: .5em; text-shadow: none; }
 #y3:empty { display: none !important; }
 #y .on { background: var(--gold); color: #0b1733; }
 #ar { width: 3.4em; height: 3.4em; fill: #ffd766; stroke: #0b1733; stroke-width: 1.2; }
-canvas.c { cursor: pointer; } canvas.d { cursor: default; }
+#c.c { cursor: pointer; } #c.d { cursor: default; }
+#au { position: absolute; top: .8em; right: 3.4em; display: none; place-items: center; width: 2em; height: 2em; z-index: 3; clip-path: var(--cut); background: #0b1733cc; box-shadow: inset 0 0 0 2px #e8bd5a; font-size: 1.3em; color: #e8bd5a; } .g #au { display: grid; } .p #au { display: none; } #au svg { width: 1.1em; height: 1.1em; } #au.off { opacity: .5; text-decoration: line-through; } #au.off svg { opacity: .4; }
+#o { z-index: 3; } body::after { content: ''; position: absolute; inset: 0; z-index: 9; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s; } body.flash::after { opacity: .85; transition: none; }
+.more { display: grid; } .more[open] { gap: .7em; } .more > * { margin-top: .6em; } .more summary { cursor: pointer; color: #e8bd5a; } .more .btn, .more > select { width: 100%; box-sizing: border-box; }
+@media (max-height: 520px) { .set { padding: 1em 1.2em; gap: .5em; } .set h2 { font-size: 1.5em; } }
+@media (orientation: portrait) and (pointer: coarse) { .set { padding: 1em 1.2em; gap: .5em; } .set h2 { font-size: 1.5em; } .card > * { height: 2.5em; } }
+/* on foot: two actions on the right; the stars found so far; what the children say; the sheets (games, album, map) */
+#wk { position: absolute; right: 1em; bottom: 5em; display: none; justify-items: stretch; gap: .5em; } .w #wk { display: grid; }
+#wk button { display: flex; align-items: center; justify-content: center; gap: .5em; padding: .7em 1em; clip-path: var(--cut); background: #0b1733c7; box-shadow: inset 0 0 0 2px #e8bd5a99; }
+#wk button:hover { background: #1c3a6e; } #wk b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #0b1733; }
+#xs i { font-style: normal; color: #ffd766; } #xs span { min-width: 4.2em; }
+#sc { position: absolute; top: .7em; left: 1em; display: none; font-size: 1.35em; color: #ffd766; text-shadow: 0 0 .4em #0b1733, 0 0 .8em #0b1733; pointer-events: none; } .g #sc { display: block; } .y #sc { display: none; }
+#i { top: 3.4em; }
+.bub { position: absolute; left: 0; top: 0; max-width: 17em; padding: .5em .8em; border-radius: 1em; background: #fffaf0; color: #1c2440; font-size: 1.05em; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.bub::after { content: ''; position: absolute; left: 50%; bottom: -.45em; width: .9em; height: .9em; margin-left: -.45em; background: inherit; transform: rotate(45deg); border-radius: .15em; z-index: -1; }
+.g .bub.on { opacity: 1; }
+.set { position: relative; max-height: 94%; overflow: auto; box-sizing: border-box; } .shut { position: sticky; order: -1; justify-self: end; z-index: 4; top: 0; margin: -.6em -.6em -2.6em 0; background: #0b1733; border-radius: 50%; width: 2em; height: 2em; font-size: 1.15em; color: #e8bd5a; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .7em; }
+.tiles button { display: grid; gap: .2em; padding: .9em 1em; text-align: left; background: linear-gradient(#24477f, #12264c); clip-path: var(--cut); transition: filter .15s; } .tiles button:hover { filter: brightness(1.3); } .tiles b { font-size: 1.2em; color: #fff0c4; } .tiles span, .album span { font-weight: 400; opacity: .85; }
+.album { display: grid; gap: .15em; margin: 0; padding: 0; list-style: none; } .album li { display: grid; grid-template-columns: 1.7em 1fr; padding: .35em .3em; border-bottom: 1px solid #e8bd5a40; } .album i { grid-row: span 2; font-style: normal; font-size: 1.3em; line-height: 1.2; color: #e8bd5a80; } .album .on i { color: #ffd766; } .album .on b { color: #ffd766; }
+.row { display: flex; flex-wrap: wrap; gap: .6em; }
+.set.map { width: min(64em, var(--w) * .94, var(--h) * 1.45); } .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.2em; } .side { display: flex; flex-wrap: wrap; align-content: start; gap: .45em; } .side p { width: 100%; margin: .2em 0; } .place { padding: .45em .8em .45em .5em; border-radius: 1.2em; box-shadow: inset 0 0 0 1px #e8bd5a99; background: #13294f; } .place:hover { background: #1c3a6e; } .place b { display: inline-block; min-width: 1.5em; margin-right: .4em; border-radius: 1em; background: #e8bd5a; color: #0b1733; text-align: center; } .place.live b { background: #b01e2e; color: #fff; } .side .btn { padding: .35em .7em; font-size: .9em; } .mapbox { position: relative; align-self: start; } .mapbox canvas { display: block; width: 100%; height: auto; border-radius: .4em; cursor: default; }
+.mapbox button { position: absolute; transform: translate(-50%, -50%); width: 1.7em; height: 1.7em; padding: 0; border-radius: 50%; background: #0b1733e6; box-shadow: 0 0 0 2px #e8bd5a; font-size: .95em; font-weight: 700; } .mapbox button:hover { background: #1c3a6e; } .mapbox .live { background: #b01e2e; }
 /* the tombola */
 #t { position: absolute; inset: 0; display: none; place-items: safe center; overflow: auto; background: #0b1733b8; z-index: 2; }
 #t input, #t select { font: inherit; padding: .45em .6em; border: 2px solid #e8bd5a; border-radius: .2em; background: #0b1733; color: #f2eadb; min-width: 0; }
 #t input[type=checkbox] { width: 1.2em; height: 1.2em; accent-color: #d8323a; vertical-align: -.2em; }
-.set { display: grid; gap: .8em; width: min(34em, 90vw); padding: 1.8em; clip-path: var(--cut); background: #0b1733f2; box-shadow: inset 0 0 0 2px #e8bd5a; }
+.set { display: grid; gap: .8em; width: min(36em, var(--w) * .92); padding: 1.8em; clip-path: var(--cut); background: #0b1733f2; box-shadow: inset 0 0 0 2px #e8bd5a; }
 .set h2 { margin: 0; font: 700 2em/1.1 "Palatino Linotype", Palatino, Georgia, serif; color: #fff0c4; }
 .list { display: grid; gap: .45em; } .list div { display: grid; grid-template-columns: 1fr 1.1fr 2.2em; gap: .45em; } .list .x { color: #ff9a94; }
-.game { display: grid; grid-template-columns: minmax(13em, 17em) 1fr; gap: 1.2em; width: min(96vw, 84em); max-height: 100%; padding: 4em 0 1em; box-sizing: border-box; }
+.game { display: grid; grid-template-columns: minmax(13em, 17em) 1fr; gap: 1.2em; width: min(var(--w) * .96, 84em); max-height: 100%; padding: 4em 0 1em; box-sizing: border-box; }
 .side { display: grid; gap: .6em; align-content: start; justify-items: stretch; }
 .ball { justify-self: center; display: grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; font-size: 3.6em; line-height: 1; background: radial-gradient(circle at 35% 30%, #ff8d86, #d8323a 45%, #7a0f18); color: #fff; box-shadow: 0 .06em .3em #000a; }
 .pop { animation: pop .5s; } @keyframes pop { 0% { transform: translateY(-1.2em) scale(.5); } 60% { transform: translateY(.1em) scale(1.12); } }
@@ -149,12 +171,12 @@ canvas.c { cursor: pointer; } canvas.d { cursor: default; }
 .board { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; } .board i { display: grid; place-items: center; height: 1.7em; font-style: normal; font-size: .85em; background: #0b1733cc; color: #f2eadb99; } .board .on { background: #e8bd5a; color: #0b1733; } .board .now { background: #d8323a; color: #fff; }
 /* low screens (phones, also held upright, when the page is turned): the panel goes to the left, out of the game's way */
 @media (max-height: 520px) {
-  .y #y.m2, .y #y.m3 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
-  .m2 div, .m3 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
+  .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+  .m2 div, .m3 div, .m6 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
 }
 @media (orientation: portrait) and (pointer: coarse) {
-  .y #y.m2, .y #y.m3 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
-  .m2 div, .m3 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
+  .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+  .m2 div, .m3 div, .m6 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
 }
 @media (pointer: coarse) { #y0 span { display: none; } .game { padding-top: 3.4em; } }
 @media (max-width: 760px) { .board { grid-template-columns: repeat(15, 1fr); } }
@@ -180,40 +202,51 @@ canvas.c { cursor: pointer; } canvas.d { cursor: default; }
     </div>
   </div>
   <div id=r>
+    <details id=gr><summary>Comandi, crediti, per i grandi</summary>
     <p id=k>
-      <span><b>Mouse sinistro</b>Tieni premuto per volare, sposta per girare</span>
-      <span><b>Mouse destro</b>Guardati intorno</span>
-      <span><b>W</b><b>A</b><b>S</b><b>D</b>Vola</span>
-      <span><b>Q</b><b>E</b>Giù / su</span>
+      <span><b>Clic</b>Vai lì, saluta un bambino</span>
+      <span><b>Trascina</b>Guardati intorno</span>
+      <span><b>W</b><b>A</b><b>S</b><b>D</b>Muoviti</span>
       <span><b>Shift</b>Più veloce</span>
-      <span><b>Rotella</b>Velocità</span>
+      <span><b>Spazio</b>Salta</span>
+      <span><b>X</b>Palla di neve</span>
+      <span><b>F</b>Vola / cammina</span>
+      <span><b>N</b>Mappa</span>
+      <span><b>L</b>Album</span>
+      <span><b>P</b>Sfida a palle di neve</span>
       <span><b>1</b>–<b>9</b>Panorami</span>
       <span><b>B</b>Chiama Babbo Natale</span>
       <span><b>G</b>Guida la slitta</span>
       <span><b>R</b>Re Magi</span>
       <span><b>T</b>Tris</span>
       <span><b>O</b>Tombola</span>
-      <span><b>V</b>Cattura il mouse</span>
-      <span><b>H</b>Statistiche</span>
-      <span><b>C</b>Attraversa i muri</span>
       <span><b>M</b>Musica</span>
       <span><b>Esc</b>Menu</span>
     </p>
-    <p id=h>Tieni il dito giù per volare, fallo scorrere per girare, aggiungi un secondo dito per andare più veloce. I pulsanti in basso chiamano Babbo Natale e aprono i giochi.</p>
-    <p id=f>
+<p id=f>
       <a href=https://github.com/Noniv/atlantis target=_blank><svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
       <a href=https://ko-fi.com/noniv target=_blank><svg viewBox="0 0 24 24"><path fill-rule=evenodd d="M2 5h16.5a4.5 4.5 0 0 1 0 9H17a6 6 0 0 1-6 5H8a6 6 0 0 1-6-6zM17 8v3h1.5a1.5 1.5 0 0 0 0-3zM9.5 15.5 5.9 12a2.2 2.2 0 0 1 3.6-2.5 2.2 2.2 0 0 1 3.6 2.5z"/></svg>Support on Ko-fi</a>
     </p>
+    <p>Basata su Atlantis di Maksymilian Dendura, licenza MIT.</p></details>
+    <p id=h>Tocca un posto per andarci o un bambino per salutarlo. Trascina a sinistra per camminare, a destra per guardarti intorno. I pulsanti in basso aprono i giochi, la mappa e l’album.</p>
+
   </div>
 </div>
 <button id=o aria-label=Menu>≡</button>
 <div id=xs>
   <button id=x><b>B</b>Chiama Babbo Natale</button>
-  <button id=xg><b>G</b>Guida la slitta</button>
-  <button id=xr><b>R</b>Segui i Re Magi</button>
-  <button id=xt><b>T</b>Tris</button>
-  <button id=xo><b>O</b>Tombola</button>
+  <button id=xm><b>J</b>Giochi</button>
+  <button id=xp><b>N</b>Mappa</button>
+  <button id=xa><b>L</b>Album <i id=ba>0/8</i></button>
+  <button id=xw><b>F</b><span>Vola</span></button>
 </div>
+<div id=wk>
+  <button id=w1><b>X</b>Palla di neve</button>
+  <button id=w2><b>Spazio</b>Salta</button>
+  <button id=w3>Foto</button>
+</div>
+<button id=au aria-label="Spegni la musica"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h7V3z"/></svg></button>
+<p id=sc aria-label="Stelle trovate">★ <span id=st>0/12</span></p>
 <div id=t></div>
 <div id=y>
   <svg id=ar viewBox="0 0 24 24" aria-hidden=true><path d="M12 2l8 18-8-4.5L4 20z"/></svg>

@@ -117,16 +117,22 @@ function figure(mb, o, lod = 0, base = 0) {
   sdfMesh(mb, P, h); if (!lod) for (const q of hd) sdfMesh(mb, q, 0.0098 * FINE); else hd.forEach((q) => sdfMesh(mb, q.slice(0, 1), 0.03));
   headOf(mb, o, 1.585 + Y, lod);
 }
-// a child of about 1.2 m in winter clothes: 'sit' on a stool facing +z, or 'stand'. Arms rest forward; the right one reaches (bone 2)
+// a child of about 1.2 m in winter clothes: 'sit' on a stool facing +z, or 'walk' (childPose in
+// sh_scene.js: bones 1-2 arms, 3-4 thighs, 7-8 below the knee, 6 head). o.skirt: a coat with a full skirt and fur trim
 function childFigure(mb, o, lod = 0) {
-  const sit = o.pose === 'sit', y0 = sit ? 0.36 : 0.52, h = (lod ? 0.055 : 0.021) * FINE, J = o.coat, P = [], T = o.pants || 0x2c3a5c, quilt = (y) => 0.006 * abs(sin(y * 42));
+  const sit = o.pose === 'sit', walk = o.pose === 'walk', y0 = sit ? 0.36 : 0.52, h = (lod ? 0.055 : 0.021) * FINE, J = o.coat, P = [], T = o.pants || 0x2c3a5c, quilt = (y) => 0.006 * abs(sin(y * 42));
   const torso = orb([0, y0 + 0.21, 0], [0.142, 0.235, 0.118], {}); P.push(form(torso.box, (x, y, z) => torso.f(x, y, z) - quilt(y - y0), { c: (x, y, z) => (abs(x) < 0.008 && z > 0 ? 0xe8e4da : J), s: WOOL, k: 0.03 }), orb([0, y0 + 0.03, 0], [0.135, 0.1, 0.12], { c: T, s: WOOL, k: 0.03 }));
   P.push(form([-0.14, y0 + 0.37, -0.13, 0.14, y0 + 0.5, 0.15], (x, y, z) => hypot(hypot(x, z * 1.05) - 0.076, (y - y0 - 0.432) * 0.85) - 0.034, { c: (x, y, z) => (floor(atan2(x, z) * 5) % 2 ? o.scarf || RED : lit255(o.scarf || RED, 1.35)), s: WOOL, k: 0.006 }), capsule([0.045, y0 + 0.4, 0.1], [0.06, y0 + 0.2, 0.135], 0.032, 0.036, { c: (x, y) => (floor(y * 24) % 2 ? o.scarf || RED : lit255(o.scarf || RED, 1.35)), s: WOOL, k: 0.004 }));
   for (const s of [1, -1]) {
+    const B1 = walk ? { b: s > 0 ? 3 : 4, w: (x, y) => sstep(y0 + 0.04, y0 - 0.08, y) } : {}, B2 = walk ? { b: s > 0 ? 7 : 8, w: (x, y) => sstep(0.32, 0.24, y) } : {};
     const hip = [s * 0.07, y0 + 0.02, 0.02], kn = sit ? [s * 0.09, y0 + 0.03, 0.3] : [s * 0.075, 0.28, 0.02], ft = sit ? [s * 0.095, 0.1, 0.33] : [s * 0.08, 0.1, 0];
-    P.push(capsule(hip, kn, 0.074, 0.06, { c: T, s: WOOL, k: 0.03 }), capsule(kn, ft, 0.058, 0.05, { c: T, s: WOOL, k: 0.02 }), capsule([ft[0], 0.17, ft[2]], [ft[0], 0.06, ft[2]], 0.062, 0.055, { c: (x, y) => (y > 0.165 ? 0xf0ebe2 : o.boots || 0x7a4a2a), s: LEATHER, k: 0.012 }), orb([ft[0], 0.05, ft[2] + 0.05], [0.055, 0.05, 0.1], { c: o.boots || 0x7a4a2a, s: LEATHER, k: 0.02 }));
+    P.push(capsule(hip, kn, 0.074, 0.06, { c: T, s: WOOL, k: 0.03, ...B1 }), capsule(kn, ft, 0.058, 0.05, { c: T, s: WOOL, k: 0.02, ...B2 }), capsule([ft[0], 0.17, ft[2]], [ft[0], 0.06, ft[2]], 0.062, 0.055, { c: (x, y) => (y > 0.165 ? 0xf0ebe2 : o.boots || 0x7a4a2a), s: LEATHER, k: 0.012, ...B2 }), orb([ft[0], 0.05, ft[2] + 0.05], [0.055, 0.05, 0.1], { c: o.boots || 0x7a4a2a, s: LEATHER, k: 0.02, ...B2 }));
     const S = [s * 0.125, y0 + 0.35, 0], b = s > 0 ? 2 : 1, w = (x, y, z) => sstep(0.02, 0.16, hypot(x - S[0], y - S[1], z)), E = sit ? [s * 0.2, y0 + 0.17, 0.11] : [s * 0.2, y0 + 0.17, 0.02], V = sit ? [s * 0.12, y0 + 0.2, 0.27] : [s * 0.21, y0 + 0.02, 0.08], q = { c: J, s: WOOL, b, w, k: 0.02 };
     const A = chain([[...S, 0.062], [...E, 0.054], [...V, 0.048]], q).map((c) => ({ ...c, f: (x, y, z) => c.f(x, y, z) - 0.005 * abs(sin((y + z) * 46)) })); P.push(...A, ...handOf(V, sit ? [-s * 0.25, -0.1, 1] : [0, -1, 0.2], s, 0, b, { mitten: o.scarf || RED, k: 0.95 }));
+  }
+  if (o.skirt) { // from the waist to above the knee, in soft pleats; it rides with the body
+    const Y0 = y0 - 0.17, Y1 = y0 + 0.2, F = (x, y, z) => { const t = clamp((Y1 - y) / (Y1 - Y0), 0, 1), r = 0.1 + 0.125 * pow(t, 0.8) + 0.011 * t * sin(atan2(x, z) * 9); return max((hypot(x, z * 1.06) - r) * 0.85, Y0 - y, y - Y1); };
+    P.push(form([-0.25, Y0, -0.25, 0.25, Y1, 0.25], F, { c: (x, y) => (y < Y0 + 0.045 ? 0xf8f4ee : J), s: WOOL, k: 0.02 }), capsule([-0.1, y0 + 0.385, 0], [0.1, y0 + 0.385, 0], 0.075, 0.075, { c: J, s: WOOL, k: 0.03 }));
   }
   sdfMesh(mb, P, h); headOf(mb, { child: 1, wear: 'hat', ...o }, y0 + 0.605, lod);
 }
@@ -135,13 +141,14 @@ function childFigure(mb, o, lod = 0) {
 function quadruped(mb, a, lod, extra = []) {
   const { coat, legs: LG, B, neck, head, tail } = a, fur = a.fur || 0, h = (a.cell || 0.04) * (lod ? 2.3 : 1) * FINE, soft = a.soft || 0.05, mean = (L) => [16, 8, 0].reduce((s, q) => s | round(L.reduce((t, v) => t + (v >> q & 255), 0) / L.length) << q, 0), c = (x, y, z) => { const n = 0.5 + 0.5 * sin(x * 9 + y * 5) * sin(z * 7 + y * 4), p = a.paint; return lit255(p ? mean([p(x, y, z), p(x, y + soft, z), p(x, y - soft, z), p(x, y, z + soft), p(x, y, z - soft), p(x, y + soft, z + soft), p(x, y - soft, z - soft)]) : coat, 0.9 + 0.16 * n); }, P = [];
   for (const [p, r, kk] of B) P.push(orb(p, r, { c, s: FUR, k: kk || 0.14 }));
-  LG.forEach((L, i) => {
+  const thick = (L) => L.map((p) => [p[0], p[1], p[2], max(p[3], h * 0.62)]); // no thinner than the grid can catch, or far-off legs vanish
+  LG.map(thick).forEach((L, i) => {
     for (const s of [1, -1]) { const b = (i ? 3 : 1) + (s > 0 ? 0 : 1), M_ = (p) => [p[0] * s, p[1], p[2], p[3]], kY = L[2][1];
       P.push(...chain(L.slice(0, 3).map(M_), { c, s: FUR, b, w: (x, y) => sstep(L[0][1] + 0.12, L[0][1] - 0.25 * L[0][1], y), k: a.lk || 0.07 }), ...chain(L.slice(2).map(M_), { c, s: FUR, b: b + 4, w: (x, y) => sstep(kY + 0.03, kY - 0.07, y), k: 0.03 }));
-      const f = M_(L[L.length - 1]); P.push(orb([f[0], a.foot[1] * 0.9, f[2] + a.foot[2] * 0.35], a.foot, { c: a.hoof, s: LEATHER, b: b + 4, k: 0.012 })); }
+      const f = M_(L[L.length - 1]); P.push(orb([f[0], a.foot[1] * 0.9, f[2] + a.foot[2] * 0.35], a.foot.map((v) => max(v, h * 0.62)), { c: a.hoof, s: LEATHER, b: b + 4, k: 0.012 })); }
   });
   const nw = (x, y, z) => sstep(neck[0][2] - 0.05, neck[1][2] + 0.02, z) * sstep(neck[0][1] - 0.35, neck[0][1] + 0.05, y);
-  P.push(...chain(neck, { c, s: FUR, b: 9, w: nw, k: a.nk || 0.1 }), ...head.map(([p, r, q = {}]) => orb(p, r, { c, s: FUR, b: 9, k: 0.05, ...q })), ...chain(tail, { c: a.tailC || c, s: FUR, b: 10, w: (x, y) => sstep(tail[0][1], tail[1][1], y), k: 0.03 }), ...extra);
+  P.push(...chain(neck, { c, s: FUR, b: 9, w: nw, k: a.nk || 0.1 }), ...head.map(([p, r, q = {}]) => orb(p, r, { c, s: FUR, b: 9, k: 0.05, ...q })), ...chain(thick(tail), { c: a.tailC || c, s: FUR, b: 10, w: (x, y) => sstep(tail[0][1], tail[1][1], y), k: 0.03 }), ...extra);
   if (fur) for (const p of P) if (p.s === FUR && !p.sm) { const f = p.f; p.f = (x, y, z) => f(x, y, z) - fur * (0.5 + 0.5 * sin(x * a.ff + y * 11) * sin(y * a.ff * 0.8 + z * 13) * sin(z * a.ff)); }
   sdfMesh(mb, P, h);
   const e = a.eye; for (const s of [1, -1]) { rig(mb, 0x140e0c, EYE, 9); egg(mb, [s * e[0], e[1], e[2]], e[3], e[3], e[3], 9, 6); rig(mb, 0xffffff, SHINE, 9); if (!lod) egg(mb, [s * (e[0] + e[3] * 0.62), e[1] + e[3] * 0.42, e[2] + e[3] * 0.62], e[3] * 0.17, e[3] * 0.17, e[3] * 0.17, 5, 3); }

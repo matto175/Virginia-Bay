@@ -55,10 +55,10 @@ let cS = 120, cI = null, cU = null, cSaid = '', cT0 = -1, cPuff = 0; // how far 
 const cLead = new Float64Array(7); // for the camera: a king's x, y, z, direction, and the comet's height
 // the comet: over the way ahead of the caravan, down over the stable at the end
 const comet = new Float64Array([0, 200, 0]);
-const floorAt = (x, z) => { surfaceAt(x, z, 1e9); return COL[0] - (COL[2] ? CLEAR_W : CLEAR); };
-function puff(x, y, z, n, w, t) { for (let i = 0; i < n; i++) { const o = sparkAt * 4; sparkAt = (sparkAt + 1) % SPARKS; sparkData[o] = x + (Math.random() - 0.5) * w; sparkData[o + 1] = y + Math.random() * 2.2; sparkData[o + 2] = z + (Math.random() - 0.5) * w; sparkData[o + 3] = t + Math.random() * 0.6; } F[SPK] = max(F[SPK], t + 5); cPuff = 1; }
-const chapterOf = () => (cS < C_SNOW ? 0 : cS < C_AVE ? 1 : cS < C_LEN - 30 ? 2 : 3);
-function skipChapter(t) { const c = chapterOf(); cS = [C_SNOW + 30, C_AVE + 25, C_LEN - 22, 60][c]; if (c === 3) for (const m of CARAVAN) m.yaw = null; return (c + 1) % 4; }
+const floorAt = (x, z) => { surfaceAt(x, z, 1e9); if (!COL[2]) return COL[0] - CLEAR; const h = landY(x, z); return abs(COL[0] - CLEAR - h) < 1e-6 ? h : COL[0] - CLEAR_W; };
+function puff(x, y, z, n, w, t) { for (let i = 0; i < n; i++) { const o = sparkAt * 4; sparkAt = (sparkAt + 1) % SPARK_GOLD; sparkData[o] = x + (Math.random() - 0.5) * w; sparkData[o + 1] = y + Math.random() * 2.2; sparkData[o + 2] = z + (Math.random() - 0.5) * w; sparkData[o + 3] = t + Math.random() * 0.6; } F[SPK] = max(F[SPK], t + 5); cPuff = 1; }
+const C_THERE = CARAVAN.find((m) => m.king === 1).end + 3 * C_V, chapterOf = () => (cS < C_SNOW ? 0 : cS < C_AVE ? 1 : cS < C_THERE ? 2 : 3); // C_THERE: the kings are before the child
+function skipChapter(t) { const c = chapterOf(); cS = [C_SNOW + 30, C_AVE + 25, C_THERE + 1, 60][c]; if (c === 3) for (const m of CARAVAN) m.yaw = null; return (c + 1) % 4; }
 function moveCaravan(dt, t) {
   if (!cI) { cI = new Float32Array(Wd.inst.slice(CARA.at * 48, (CARA.at + CARAVAN.length) * 48)); cU = new Uint32Array(cI.buffer); }
   const s0 = cS; cS += dt * C_V;
@@ -81,7 +81,7 @@ function moveCaravan(dt, t) {
     const y = floorAt(x, z), big = m.kind === 2; let tilt = 0; if (big && since < 0) { const h = 1.1; tilt = atan2(floorAt(x + sin(m.yaw) * h, z + cos(m.yaw) * h) - floorAt(x - sin(m.yaw) * h, z - cos(m.yaw) * h), 2 * h); }
     const c = cos(m.yaw / 2), s = sin(m.yaw / 2), tc = cos(tilt / 2), ts = -sin(tilt / 2);
     cI[o] = x; cI[o + 1] = y; cI[o + 2] = z; cI[o + 3] = m.s; cI[o + 4] = c * ts; cI[o + 5] = s * tc; cI[o + 6] = -s * ts; cI[o + 7] = c * tc;
-    cU[o + 8] = rgb(h2(m.i, 3), m.go, 0, m.kind / 255);
+    cU[o + 8] = rgb(h2(m.i, 3), m.go, 0, m.kind / 255); footShade(x, y, z, big ? 1.05 : m.kind === 6 ? 0.6 : m.kind === 7 ? 0.4 : 0.36 * m.s);
     if (m.king === 1) { cLead[0] = x; cLead[1] = y; cLead[2] = z; cLead[3] = sin(m.yaw); cLead[4] = cos(m.yaw); }
   }
   Q.writeBuffer(bInst, CARA.at * 48, cI);
@@ -95,11 +95,16 @@ function moveCaravan(dt, t) {
 // drift ahead], in metres from the second king; at the crib, fixed places
 const C_SHOTS = [[11, 5.4, 4.8, 1.8, 0, 0, 2.3, -4], [10, -13, -6, 5.5, 6, 0, 3, 5], [9, 2.4, 6.5, 2.4, 0.3, 0, 2.6, -4], [11, 25, 11, 9, -6, 0, 2, -7], [9, -26, 3.6, 1.6, -40, 0, 1.4, -8], [11, -30, -9, 7, 60, 0, 34, 6]];
 const C_FIN = [[10, 0.2, 5.0, 15.5, 0, 1.6, 0, 1.2], [12, -7.5, 3.4, 13, 0.6, 1.6, 3, -1.5], [10, 0.25, 2.3, 6.4, 0, 1.35, 1.2, -1.2], [12, 4.6, 5.2, 16.5, 0, 6, 1, 2.5]]; // seconds, x, up, z, look x, up, z, drift
-let shotI = 0, shotT = 0, shotCut = true;
+let shotI = 0, shotT = 0, shotCut = true, shotBad = 0, shotTry = 0;
 function followCaravan(dt) {
-  const fin = cS > CARAVAN.find((m) => m.king === 1).end + 3 * C_V, A = fin ? C_FIN : C_SHOTS; shotT += dt; if (shotI >= A.length || shotT > A[shotI][0]) { shotI = (shotI + 1) % A.length; shotT = 0; shotCut = true; }
+  const fin = cS > C_THERE, A = fin ? C_FIN : C_SHOTS; shotT += dt; if (shotI >= A.length || shotT > A[shotI][0]) { shotI = (shotI + 1) % A.length; shotT = 0; shotCut = true; }
   const S = A[shotI], u = shotT / S[0], v = u * u * (3 - 2 * u); let x, y, z, tx, ty, tz;
   if (fin) { x = S[1] + (S[1] > 0 ? 1 : -1) * 0.15 * v; y = LAND + S[2]; z = CRIB.z + S[3] + S[7] * v; tx = S[4]; ty = LAND + S[5]; tz = CRIB.z + S[6]; }
   else { const [lx, ly, lz, fx, fz] = cLead, a = S[1] + S[7] * v, at = (f, s) => [lx + fx * f - fz * s, lz + fz * f + fx * s]; [x, z] = at(a, S[2]); const r = hypot(x, z); if (r < 452) { if (x < 14) x = clamp(x, -5.6, 5.6); else if (r > 433) { x *= 433 / r; z *= 433 / r; } } y = max(ly + S[3], floorAt(x, z) + 1.3); [tx, tz] = at(S[4], S[5]); ty = ly + S[6]; }
+  if (!fin) { // a tree in the way, or a camel's flank: another shot
+    let bad = false; for (let k = 0.08; k < 0.9; k += 0.1) { const X = mix(x, cLead[0], k), Z = mix(z, cLead[2], k); if (blocked(X, Z, hypot(X, Z) < 452 ? 1.3 : 0.4)) { bad = true; break; } }
+    if (cI) for (const m of CARAVAN) { const o = m.i * 12; if (cI[o + 1] > -100 && hypot(cI[o] - x, cI[o + 2] - z) < (m.kind === 2 ? 3.1 : 1.3) && y < cI[o + 1] + (m.kind === 2 ? 4.2 : 2.3)) { bad = true; break; } }
+    shotBad = bad ? shotBad + (shotCut ? 1 : dt) : 0; if (shotBad > 0.5 && shotTry < A.length) { shotTry++; shotI = (shotI + 1) % A.length; shotT = 0; shotCut = true; followCaravan(0); return; } if (!bad) shotTry = 0;
+  }
   const e = shotCut ? 1 : 1 - exp(-dt * 2.2), P = P6; P[0] += (x - P[0]) * e; P[1] += (y - P[1]) * e; P[2] += (z - P[2]) * e; P[3] += (tx - P[3]) * e; P[4] += (ty - P[4]) * e; P[5] += (tz - P[5]) * e; aim(); if (shotCut) { F[RESET] = 1; shotCut = false; }
 }

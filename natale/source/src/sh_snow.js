@@ -2,11 +2,14 @@
 // its depth. Flakes fill a box that follows the camera; none fall under roofs or trees (the top-down height map).
 const NSNOW = QL(11000, 8000, 4500);
 const NCOMET = 72;
+// effects drawn with it: the last sparks are snow; fireworks at a time, dots in each; shadows under feet
+const SPARK_GOLD = 560, FIRE_B = 14, FIRE_N = QL(260, 220, 150), BLOB_N = 128;
 const W_SNOW = W_COMMON + /*wgsl*/`
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var tD: texture_depth_2d;
 @group(0) @binding(2) var tTop: texture_2d<f32>;
 @group(0) @binding(3) var<storage, read> sparks: array<vec4f>;
+@group(0) @binding(4) var<storage, read> fx: array<vec4f>; // fireworks (two each: place and time, colour and shape), then shadows under feet
 struct SO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) c: vec4f }
 fn dot2(w: vec3f, size: f32, i: u32, c: vec4f) -> SO {
   let q = vec2f(f32((0x1au >> i) & 1u), f32((0x2cu >> i) & 1u)) * 2. - 1.;
@@ -27,6 +30,9 @@ const OFF = SO(vec4f(2., 2., 2., 1.), vec2f(0.), vec4f(0.));
 @vertex fn vsSpark(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> SO {
   let s = sparks[k]; let a = view.cam.w - s.w; if (a < 0. || a > 4.5) { return OFF; }
   let h = h22(vec2f(f32(k), 5.)); let l = 1. - a / 4.5;
+  if (k >= ${SPARK_GOLD}u) { // a burst snowball: white, quick, falling
+    if (a > .9) { return OFF; } let v = vec3f(h.x - .5, .25 + .5 * h11(f32(k) * .7), h.y - .5) * 4.6; return dot2(s.xyz + v * a - vec3f(0., 4.6 * a * a, 0.), .03 + .05 * h.y, i, vec4f(vec3f(.62, .7, .84), .9 * (1. - a / .9)));
+  }
   return dot2(s.xyz + vec3f(sin(a * 2. + h.x * 9.) * .5, -a * a * .35 - a * .4, cos(a * 1.7 + h.y * 9.) * .5), .05 + .09 * h.x, i, vec4f(mix(vec3f(1., .7, .25), vec3f(1., .95, .75), h.y), l * (.55 + .45 * sin(view.cam.w * 14. + h.x * 60.))));
 }
 // the comet: a glow (0), a star with rays (1), then its tail, streaming away along view.cdir
@@ -48,4 +54,34 @@ const OFF = SO(vec4f(2., 2., 2., 1.), vec2f(0.), vec4f(0.));
 fn shown(p: vec4f) -> bool { return textureLoad(tD, vec2i(p.xy), 0) < p.z; }
 @fragment fn fsSnow(i: SO) -> @location(0) vec4f { if (!shown(i.p)) { discard; } let a = i.c.a * ss(1., .25, length(i.uv)); return vec4f(i.c.rgb * a, a); }
 @fragment fn fsSpark(i: SO) -> @location(0) vec4f { if (!shown(i.p)) { discard; } return vec4f(i.c.rgb * i.c.a * ss(1., .0, length(i.uv)), 0.); }
+// fireworks: FIRE_N dots a burst. A rocket climbs for 1.1 s, then the burst opens, slows in the air and falls.
+// fx[2b] = where it opens, when it was lit; fx[2b + 1] = colour, shape (0 sphere, 1 ring, 2 willow, 3 heart, 4 star)
+@vertex fn vsFire(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> SO {
+  let b = k / ${FIRE_N}u; let j = k % ${FIRE_N}u; let A = fx[b * 2u]; let B = fx[b * 2u + 1u]; let t = view.cam.w - A.w; if (A.w <= 0. || t < 0. || t > 5.) { return OFF; }
+  let fj = f32(j); let h = h22(vec2f(fj, f32(b) + 3.)); let far = distance(A.xyz, view.cam.xyz);
+  if (t < 1.1) { if (j > 22u) { return OFF; } let u = t - fj * .022; if (u < 0.) { return OFF; } let e = 1. - sq(1. - u / 1.1); return dot2(A.xyz - vec3f((1. - e) * 6. * sin(A.x), 52. * (1. - e), 0.) + (vec3f(h.x, 0., h.y) - .5) * .5 * fj * .06, .16 + far * .0011, i, vec4f(vec3f(1., .75, .4), (1. - fj / 23.) * .9)); }
+  let a = t - 1.1; let z = 1. - 2. * (fj + .5) / ${FIRE_N}.; let ang = fj * 2.39996; let r = sqrt(max(1. - z * z, 0.)); var d = vec3f(r * cos(ang), z, r * sin(ang)) * (.92 + .16 * h.x); var life = 2.6; var drop = 2.4; let u = fj / ${FIRE_N}. * 6.2831853;
+  // flat shapes face the camera
+  let R = view.right.xyz; let U = vec3f(0., 1., 0.);
+  if (B.w == 1.) { let q = vec3f(cos(u * 2.), .35 * sin(u * 2. + A.x), sin(u * 2.)); d = q * select(1.1, .62, j % 2u == 0u); }
+  if (B.w == 2.) { life = 3.8; drop = 3.6; d *= .8; }
+  if (B.w == 3.) { let s3 = sin(u); d = (R * (16. * s3 * s3 * s3) + U * (13. * cos(u) - 5. * cos(2. * u) - 2. * cos(3. * u) - cos(4. * u))) / 15. * (.94 + .06 * h.x); drop = 1.2; }
+  if (B.w == 4.) { let c5 = u / 6.2831853 * 10.; let q = fract(c5); let m = floor(c5); let r0 = select(.45, 1.15, u32(m) % 2u == 0u); let r1 = select(1.15, .45, u32(m) % 2u == 0u); let a0 = m * .6283185 + 1.5707963; let a1 = a0 + .6283185; let p = mix(vec2f(cos(a0), sin(a0)) * r0, vec2f(cos(a1), sin(a1)) * r1, q); d = R * p.x + U * p.y; drop = 1.2; }
+  let l = a / life * (.85 + .3 * h.y); if (l > 1.) { return OFF; }
+  let p = A.xyz + d * 17. * (1. - exp(-a * 2.1)) - vec3f(0., drop * a * a * .5, 0.); let tw = select(1., .35 + .65 * step(.5, fract(a * 9. + h.x)), l > .55);
+  let flash = exp(-a * 9.); let c = mix(B.rgb, vec3f(1., .93, .8), max(flash, .35 * step(.8, h.y)));
+  return dot2(p, (.34 + far * .0014) * (1. + 2. * flash), i, vec4f(c, (1. - l * l) * tw * (1. + flash)));
+}
+// soft shadows where feet, hooves and boots meet the ground; radius < 0: the gold ring where Virginia is walking to
+struct BO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: f32 }
+@vertex fn vsBlob(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> BO {
+  let s = fx[${FIRE_B * 2}u + k]; let q = vec2f(f32((0x1au >> i) & 1u), f32((0x2cu >> i) & 1u)) * 2. - 1.; let ring = s.w < 0.; let r = abs(s.w) * select(1., 1. + .15 * sin(view.cam.w * 5.), ring);
+  return BO(view.vp * vec4f(s.x + q.x * r, s.y + .035, s.z + q.y * r, 1.), q, select(1. - ss(35., 60., distance(s.xyz, view.cam.xyz)), -1., ring));
+}
+@fragment fn fsBlob(i: BO) -> @location(0) vec4f {
+  if (textureLoad(tD, vec2i(i.p.xy), 0) > i.p.z * 1.012) { discard; } let d = length(i.uv);
+  if (i.k < 0.) { let a = ss(.62, .74, d) * ss(1., .88, d); return vec4f(vec3f(1., .82, .36) * a, a * .6); }
+  return vec4f(0., 0., 0., ${LV > 1 ? .5 : .38} * i.k * ss(1., .15, d));
+}
+@fragment fn fsFire(i: SO) -> @location(0) vec4f { if (!shown(i.p)) { discard; } let d = length(i.uv); return vec4f((i.c.rgb * ss(1., .1, d) + vec3f(.6) * ss(.4, 0., d)) * i.c.a, 0.); }
 `;

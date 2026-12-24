@@ -36,7 +36,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     const ty = trees[k][seed & 1], sc = s * rr(0.85, 1.2), q = qYaw(rng() * TAU), tint = tintOf(k, seed), sy = rr(0.9, 1.15);
     if (desertAt(x, z) > 0.08) return false;
     if ((walls && !free(x, z, crowns[ty] * sc * 0.45 - 1.2)) || !roomFor(x, z, crowns[ty] * sc, lap)) { nCut++; return false; }
-    put(ty, x, y, z, sc, q, tint, sy); nTree++; if (lit) put(tFirLights, x, y, z, sc, q, 0xffffffff, sy); return true;
+    put(ty, x, y, z, sc, q, tint, sy); nTree++; if (lit) put(tFirLights, x, y, z, sc, q, 0xfffffffe, sy); return true;
   };
   const shrubDef = [[0.9, 0.8, LT.HYDRANGEA, 40, 0.34, { tile2: LT.BROAD, frac2: 0.5 }], [0.6, 0.55, LT.LAVENDER, 30, 0.34, { up: 1 }], [1.1, 0.9, LT.BLOSSOM, 44, 0.36, { tile2: LT.BROAD, frac2: 0.5 }], [1.0, 1.1, LT.BROAD, 30, 0.46, {}], [0.8, 0.5, LT.BLOSSOM, 30, 0.32, { tile2: LT.LAVENDER, frac2: 0.5 }]];
   const shrubs = shrubDef.map((d, i) => type([meshShrub(11 + i, d[0], d[1], d[2], d[3], d[4] * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], ceil(d[3] / 3), d[4] * 1.7 * LEAFK, d[5]), meshShrub(11 + i, d[0], d[1], d[2], 4, d[4] * 3.1 * LEAFK, d[5])], K.LEAF, 120, 290, 1400, 420));
@@ -49,6 +49,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const tPlanter = type([meshPlanter(0), meshPlanter(1)], K.SOLID, 100, 1e9, 420), tUrn = type([meshUrn()], K.SOLID, 1e9, 1e9, 200);
   const planter = (x, y, z, yaw) => { if (hypot(x, z) < 420 && TABLES.some((t) => hypot(x - t.x, z - t.z) < 5.5)) return; put(tPlanter, x, y, z, 1, qYaw(yaw)); const c = cos(yaw), s = sin(yaw), k = (rng() * 5) | 0; for (const o of [-0.65, 0.65]) shrub(k, x + c * o, y + 0.7, z - s * o, 0.62); };
   // [x, z, radius] claimed by buildings
+  const slim = []; // posts and groups of children, for whoever walks
   const occ = [], free = (x, z, r) => { for (const o of occ) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < (r + o[2]) ** 2) return false; return true; };
 
   // civic ring: domes, halls, plazas
@@ -117,7 +118,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   for (let k = 0; k < 6; k++) for (let g = 0; g < 4; g++) {
     const [m, n, r, zn] = GAMES[g], s = SPOKES[k], x = r * cos(s), z = r * sin(s);
     if (zoneOf(x, z) !== zn || edgeDist(x, z) < (m === 1 ? 6 : 4)) continue;
-    put(tKids[g][(k + m) % 3], x, LAND, z, 1, qYaw(m === 3 ? -s : k * 1.7 + m), rgb(1, 1, 1, (k * 4 + g + 1) / 25)); nKids += n;
+    put(tKids[g][(k + m) % 3], x, LAND, z, 1, qYaw(m === 3 ? -s : k * 1.7 + m), rgb(1, 1, 1, (k * 4 + g + 1) / 25)); nKids += n; slim.push(x, z, [1.6, 3.7, 2.7, 2.7][m]);
     if (AUTO) console.log(`bambini gioco ${m} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
   }
   // animals: species, how many, zone, angle off the avenue (degrees), clearing radius
@@ -134,9 +135,9 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       break;
     }
   }
-  console.log(`bambini ${nKids} · animali ${nAni}`);
+  if (AUTO) console.log(`bambini ${nKids} · animali ${nAni}`);
   // Natale: the crib on the south avenue; lamps and strings of lights along all six; snowmen beside them
-  put(type([meshCrib()], K.SOLID), 0, LAND, CRIB.z); occ.push([0, CRIB.z, 7], [0, CRIB.z + 4, 9.5]);
+  put(type([meshCrib()], K.SOLID), 0, LAND, CRIB.z, 1, Q0, 0); occ.push([0, CRIB.z, 7], [0, CRIB.z + 4, 9.5]);
   // people and beasts are modelled in two finenesses; `of` keeps one type per part
   const NEARBY = QL(24, 17, 12), cast = {}, fig = (f, n = 1) => { const mk = (l) => { const mb = new MB(1 << 15); f(mb, l); return mb.build(); }; return type([mk(0), mk(1)], K.SOLID, NEARBY, 1e9, 420, 0, NO_BAKE); };
   const of = (k) => cast[k] ??= fig({ sheep: (mb, l) => sheepOf(mb, l), sheepB: (mb, l) => sheepOf(mb, l, true), donkey: (mb, l) => donkey(mb, l, { pack: 1 }), foal: (mb, l) => donkey(mb, l), ox: (mb) => oxLying(mb), kneel: CAST.king(0, 'kneel') }[k] || ((m) => typeof CAST[m[1]] === 'function' && !m[2] ? CAST[m[1]] : m[1] === 'pack' ? CAST.camel(3 + +m[2], 1) : m[1] === 'king' ? CAST.king(+m[2], 'walk') : CAST[m[1]](+m[2]))(k.match(/^([a-z]+)(\d?)$/)));
@@ -149,7 +150,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     const t = SPOKES[k], c = cos(t), s = sin(t), way = [[RB.civ(t), RB.mid(t), 1.15], [RB.chi(t), RB.cho(t), k ? 0.5 : 1], [RB.gar(t), RB.out(t), 1.15]];
     for (let r = LAMP_A, i = 0; r < LAMP_B + 1; r += LAMP_S, i++) {
       let y = LAND; for (const [a, b, h] of way) if (r > a - 0.4 && r < b + 0.4) y = 10.31 + h * sin(PI * (r - a + 0.4) / (b - a + 0.8));
-      for (const sd of [-1, 1]) put(tLamp, r * c - sd * LAMP_W * s, y, r * s + sd * LAMP_W * c, 1, qYaw(k ? -t - PI / 2 : 0));
+      for (const sd of [-1, 1]) { put(tLamp, r * c - sd * LAMP_W * s, y, r * s + sd * LAMP_W * c, 1, qYaw(k ? -t - PI / 2 : 0)); slim.push(r * c - sd * LAMP_W * s, r * s + sd * LAMP_W * c, 0.2); }
       if (k || i > 1) put(tSwag, r * c, y, r * s, 1, qYaw(-t - PI / 2)); // none in front of the crib
     }
     [[176, 1], [204, -1], [266, -1], [347, 1], [361, -1]].forEach(([r, sd], i) => {
@@ -160,7 +161,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   }
   // Father Christmas waits out of sight until he is called (santa.js)
   const away = (m) => put(type([m], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE), 0, -900, 0, 1e-3);
-  { const deer = (red) => type([0, 1].map((l) => { const mb = new MB(1 << 14); reindeerOf(mb, red, l); return mb.build(); }), K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE); SANTA.deer = put(deer(true), 0, -900, 0, 1e-3, Q0, rgb(0.2, 1, 0, 3 / 255)); const t = deer(false); for (let i = 0; i < 8; i++) put(t, 0, -900, 0, 1e-3, Q0, rgb((i >> 1) * 0.21 + (i & 1) * 0.06, 1, 0, 3 / 255)); }
+  { const deer = (red) => type([0, 1].map((l) => { const mb = new MB(1 << 14); reindeerOf(mb, red, l); return mb.build(); }), K.SOLID, QL(60, 45, 30), 1e9, 1e9, 0, ALWAYS | NO_BAKE); SANTA.deer = put(deer(true), 0, -900, 0, 1e-3, Q0, rgb(0.2, 1, 0, 3 / 255)); const t = deer(false); for (let i = 0; i < 8; i++) put(t, 0, -900, 0, 1e-3, Q0, rgb((i >> 1) * 0.21 + (i & 1) * 0.06, 1, 0, 3 / 255)); }
   put(type([meshSleigh()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE), 0, -900, 0, 1e-3, Q0, rgb(0, 0, 0, 4 / 255));
   { const mb = new MB(4096); for (let i = 0; i < 48; i++) { const p = (q) => [9.5 * cos(q / 48 * TAU), 9.5 * sin(q / 48 * TAU), 0]; steady(mb, i % 6 < 3 ? 0xffd060 : 0xfff0c0, () => rod(mb, p(i), p(i + 1), 0.34, 0.34, 8, false)); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; steady(mb, 0xffe28a, () => star(mb, [11 * cos(a), 11 * sin(a), 0], 0.9, 0.4, 0.2)); }
     const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); SANTA.ring = put(t, 0, -900, 0, 1e-3); put(t, 0, -900, 0, 1e-3); }
@@ -181,6 +182,10 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   }
   // the game tables by the avenue: noughts and crosses, and the tombola (giochi.js)
   putTables({ type, put, occ });
+  // children with a life of their own, Virginia, snowballs, the gold stars to find
+  putKids({ type, put });
+  { const mb = new MB(512); rig(mb, 0xf6f9ff, FUR); egg(mb, [0, 0, 0], 0.075, 0.075, 0.075, 9, 6); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const b of BALLS) b.i = put(t, 0, -900, 0, 1, Q0, 0); }
+  { const mb = new MB(256); steady(mb, 0xffc93a, () => { star(mb, [0, 0, 0], 0.5, 0.22, 0.13); }); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const s of STARS) s.at = put(t, 0, -900, 0, 1, Q0); }
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   lit = true;
@@ -497,5 +502,9 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
 
   // hovering craft (moved by the shader, see sh_scene.js)
   for (let i = 0; i < 13; i++) { const t = rr(0, TAU), r = [232, 232, 398, 398, 105, 300, 232, 398, 232, 398, 105, 232, 300][i]; put(tCraft, r * cos(t), rr(9, 26), r * sin(t), 1, qYaw(-t - PI / 2), rgb(1, 1, 1, i / 13)); }
+  // what is in the way of somebody on foot (bambini.js): [x, z, radius]
+  const block = hard.block = [0, CRIB.z - 0.7, 2.5]; for (const [x, z] of [[-3.1, 1.3], [-2.35, 1.75], [3, 1.35], [-3.9, 2.3]]) block.push(x, CRIB.z + z, 0.4); for (const t of TABLES) block.push(t.x, t.z, 1.35);
+  for (const c of planted.values()) for (let q = 0; q < c.length; q += 3) if (hypot(c[q], c[q + 1]) < 900) block.push(c[q], c[q + 1], 0.5);
+  for (const [x, z, r] of occ) if (r === 1) block.push(x, z, 0.75); else if (r === 1.6) block.push(x, z, 0.4); block.push(...slim);
   if (AUTO) console.log(`villas ${nVilla} · trees ${nTree} (${nCut} left out for room)`);
 }

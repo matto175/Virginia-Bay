@@ -262,8 +262,25 @@ fn clouds(rd: vec3f, base: vec3f) -> vec3f {
   let col = skyLut(rd) * 1.25 + view.sunc.rgb * (.018 + .1 * pow(mu, 14.));
   return mix(base, col, dn * .62 * exp(-t / 26000.) * ss(.012, .08, rd.y));
 }
+// northern lights: curtains hanging over the mountains, sampled at a few heights, waving slowly
+fn aurora(d: vec3f) -> vec3f {
+  let north = ss(.35, -.75, d.z); if (d.y < .03 || north <= 0.) { return vec3f(0.); } var o = vec3f(0.); let T = view.cam.w; let N = ${[8, 7, 5][LV]};
+  for (var i = 0; i < N; i++) {
+    let f = (f32(i) + .5) / f32(N); let p = d.xz / (d.y + .16) * (1. + f * .75); let w = textureSampleLevel(tNoiseA, sRep, p * .021 + vec2f(T * .0011, 0.), 1.).rg - .5;
+    let q = p + w * 5.; let band = abs(sin(q.x * .42 + q.y * .9 + w.x * 7. + T * .03)); let ray = .55 + .45 * textureSampleLevel(tNoiseA, sRep, vec2f(q.x * .11 + T * .004, .3 + f * .01), 0.).g * 1.6;
+    o += mix(mix(vec3f(.08, 1., .5), vec3f(.1, .75, .85), ss(.1, .5, f)), vec3f(.75, .25, .95), ss(.4, 1., f)) * pow(max(1. - band * 2.1, 0.), 1.6) * ray * (1. - f) * ss(0., .12, f + .04);
+  }
+  return o / f32(N) * .62 * north * ss(.03, .2, d.y) * (.75 + .25 * sin(T * .11));
+}
+// a shooting star now and then
+fn meteor(d: vec3f) -> vec3f {
+  let T = view.cam.w / 9.; let n = floor(T); let u = fract(T) * 9.; if (u > .9) { return vec3f(0.); } let h = h22(vec2f(n, 7.)); let a = h.x * 6.28; let e = .35 + .5 * h.y;
+  let p = normalize(vec3f(cos(a), e, sin(a))); let v = normalize(vec3f(-sin(a) * sign(h.y - .5), -.45, cos(a) * sign(h.y - .5))); let q = d - normalize(p + v * u * .7); let l = dot(q, v); let w = length(q - v * l);
+  return vec3f(1., .95, .85) * ss(-.16, 0., l) * step(l, .002) * ss(.0032, .0004, w) * ss(.9, .5, u) * 2.2;
+}
 fn sky(rd: vec3f, disc: bool) -> vec3f {
   var c = skyLut(rd);
+  if (disc) { c += aurora(rd) + meteor(rd); }
   if (disc) {
     // a big storybook moon with its seas, and a halo
     let L = view.sun.xyz; let mu = dot(rd, L); let R = .047; let a = sqrt(max(2. - 2. * mu, 0.)) / R;

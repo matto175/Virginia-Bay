@@ -8,7 +8,7 @@
 // writes the next notes on the audio clock, 1.5 s ahead. When the place changes the tune fades out, the notes already
 // written are cancelled and the next one fades in. M mutes (remembered); muted or
 // with the tab hidden the audio clock is suspended and the timer stopped.
-let musicOff = () => true, chime = () => {}; // chime([semitones above C5...], seconds apart)
+let toggleMusic = () => {}, crunch = () => {}, musicOff = () => true, chime = () => {}, boom = () => {}; // chime([semitones above C5...], seconds apart); boom(seconds from now, metres away): a rocket
 {
   // key and loudness: the numbers to change
   const ROOT = 58;                       // the key's tonic as a MIDI note (58 = Bb3, 60 = C4)
@@ -85,9 +85,10 @@ let musicOff = () => true, chime = () => {}; // chime([semitones above C5...], s
     }
   };
   // which music belongs where the camera is; a place is left a little further out than it is entered
+  const called = () => sT >= 0 && !sAuto && sT / S_KEY < sFlyby + 2;
   const where = () => {
     const far = (x, z, y = 0) => Math.hypot(F[CX] - x, F[CY] - y, F[CZ] - z);
-    if (DR.on) return AT_SANTA;
+    if (DR.on || called()) return AT_SANTA;
     if (far(0, CRIB.z) < NEAR[+(place === AT_CRIB)]) return AT_CRIB;
     const u = UB[V_MAIN];
     return sT >= 0 && far(u[O_SANTA], u[O_SANTA + 2], u[O_SANTA + 1]) < SLEIGH_NEAR[+(place === AT_SANTA)] ? AT_SANTA : AWAY;
@@ -102,7 +103,7 @@ let musicOff = () => true, chime = () => {}; // chime([semitones above C5...], s
       swap = 0; for (const p of [...amp.map((g) => g.gain), vib]) { p.cancelScheduledValues(now); p.setValueAtTime(0, now); } for (const o of osc) o.frequency.cancelScheduledValues(now);
       place = w; since = now; if (w === AT_CRIB) nth[w] = 0; start(now + 0.7); bed.gain.cancelScheduledValues(now); bed.gain.setValueAtTime(0, now + 0.6); bed.gain.linearRampToValueAtTime(1, now + 2.6);
     } else if (place < 0) { place = w; since = now; start(now + 0.2); }
-    else if (w !== place && (w === AT_CRIB || DR.on || now - since > DWELL)) { swap = now + 1.8; bed.gain.cancelScheduledValues(now); bed.gain.setValueAtTime(bed.gain.value, now); bed.gain.linearRampToValueAtTime(0, now + 1.7); return; }
+    else if (w !== place && (w === AT_CRIB || DR.on || called() || now - since > DWELL)) { swap = now + 1.8; bed.gain.cancelScheduledValues(now); bed.gain.setValueAtTime(bed.gain.value, now); bed.gain.linearRampToValueAtTime(0, now + 1.7); return; }
     for (;;) {
       if (i === now_.ev.length) { const e = t0 + now_.end; if (e >= now + AHEAD) break; start(Math.max(e, now + 0.1)); }
       const t = t0 + now_.ev[i][0]; if (t >= now + AHEAD) break;
@@ -151,6 +152,18 @@ let musicOff = () => true, chime = () => {}; // chime([semitones above C5...], s
     if (!ctx || muted) return;
     N.forEach((n, i) => { const t = ctx.currentTime + 0.02 + i * gap, f = 523.25 * 2 ** (n / 12), g = new GainNode(ctx, { gain: 0 }); g.connect(out); for (const [k, a] of [[1, 1], [2.76, 0.25]]) { const o = new OscillatorNode(ctx, { type: 'sine', frequency: f * k }), h = new GainNode(ctx, { gain: a }); o.connect(h); h.connect(g); o.start(t); o.stop(t + 0.9); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(lv, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.8); });
   };
+  const mark = () => { const b = $('au'); b.classList.toggle('off', muted); b.setAttribute('aria-label', muted ? 'Accendi la musica' : 'Spegni la musica'); };
+  let crack = null, soft = null;
+  // a step in the snow
+  crunch = (lv) => {
+    if (!ctx || muted || ctx.state !== 'running') return; if (!soft) { soft = new AudioBuffer({ length: 5000, sampleRate: 44100 }); const d = soft.getChannelData(0); for (let k = 0; k < 5000; k++) d[k] = (Math.random() * 2 - 1) * (Math.random() < 0.3 ? 1 : 0.35) * (1 - k / 5000) ** 1.6 * min(1, k / 300); }
+    const s = new AudioBufferSourceNode(ctx, { buffer: soft, playbackRate: 0.8 + 0.35 * Math.random() }), q = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 1700, Q: 0.6 }), g = new GainNode(ctx, { gain: lv }); s.connect(q); q.connect(g); g.connect(out); s.start();
+  };
+  boom = (wait, far) => {
+    if (!ctx || muted || ctx.state !== 'running') return; if (!crack) { crack = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate }); const d = crack.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
+    const lv = 0.5 / (1 + far / 90), t = ctx.currentTime + wait, up = new OscillatorNode(ctx, { type: 'sine', frequency: 500 }), ug = new GainNode(ctx, { gain: 0 }); up.connect(ug); ug.connect(out); up.frequency.setValueAtTime(500, t); up.frequency.exponentialRampToValueAtTime(1300, t + 1); ug.gain.setValueAtTime(0, t); ug.gain.linearRampToValueAtTime(lv * 0.07, t + 0.2); ug.gain.linearRampToValueAtTime(0, t + 1.05); up.start(t); up.stop(t + 1.1);
+    const b = t + 1.1 + far / 340; for (const [f, dur, a, at] of [[170, 0.9, 1.5, 0], [2600, 0.7, 0.16, 0.25]]) { const s = new AudioBufferSourceNode(ctx, { buffer: crack }), q = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: f }), g = new GainNode(ctx, { gain: 0 }); s.connect(q); q.connect(g); g.connect(out); g.gain.setValueAtTime(0, b + at); g.gain.linearRampToValueAtTime(lv * a, b + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0004, b + at + dur); s.start(b + at); s.stop(b + at + dur); }
+  };
   const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
   const gesture = () => {
     if (!ctx) { try { build(); } catch (e) { console.warn('music: ' + e.message); ctx = null; GESTURES.forEach((g) => removeEventListener(g, gesture, true)); return; } }
@@ -161,9 +174,9 @@ let musicOff = () => true, chime = () => {}; // chime([semitones above C5...], s
     GESTURES.forEach((g) => addEventListener(g, gesture, true));
     addEventListener('keydown', (e) => {
       if (e.code !== 'KeyM' || e.target.tagName === 'INPUT' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      muted = !muted; try { localStorage.vbNataleMute = muted ? '1' : ''; } catch {}
-      if (ctx) apply();
+      toggleMusic();
     }, true);
+    toggleMusic = () => { muted = !muted; try { localStorage.vbNataleMute = muted ? '1' : ''; } catch {} if (ctx) apply(); mark(); }; mark();
     document.addEventListener('visibilitychange', () => { if (ctx) apply(); });
   }
 }
