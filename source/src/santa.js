@@ -112,7 +112,8 @@ function driveSleigh(dt, t) {
   shun(0, 0, 40, 122); for (let k = 0; k < 6; k++) shun(TWX[k], TWZ[k], 13, 22 + TOWER_HS[k]);
   const R = hypot(D.x, D.z), out = sstep(620, 780, R); if (out > 0) { const home = angd(atan2(-D.x, -D.z), D.yaw); tx = mix(tx, clamp(-home * 1.5, -1, 1), out); }
   D.roll += (tx * 0.55 - D.roll) * (1 - exp(-dt * 3)); D.yaw -= D.roll / 0.55 * 0.95 * dt; // to the right: the heading's angle shrinks
-  const low = max(floorAt(D.x, D.z), floorAt(D.x + sn * 22, D.z + cs * 22)), ground = R < 45 ? 40 : low; const aim_ = D.done ? null : D.goals[D.n]; let py = ty * 0.55; if (aim_ && abs(ty) < 0.35) py += clamp((aim_.y + 1 - D.y) / max(50, hypot(aim_.x - D.x, aim_.z - D.z)) * 1.3, -0.4, 0.4) * (1 - abs(ty) / 0.35); // hands off: the team finds the height of the next ring py = max(py, (ground + 9 - D.y) * 0.09); py = min(py, (175 - D.y) * 0.05); py = clamp(py, -0.7, 0.8); D.pit += (py - D.pit) * (1 - exp(-dt * 3.2));
+  const low = max(floorAt(D.x, D.z), floorAt(D.x + sn * 22, D.z + cs * 22)), ground = R < 45 ? 40 : low; const aim_ = D.done ? null : D.goals[D.n]; let py = ty * 0.55; if (aim_ && abs(ty) < 0.35) py += clamp((aim_.y + 1 - D.y) / max(50, hypot(aim_.x - D.x, aim_.z - D.z)) * 1.3, -0.4, 0.4) * (1 - abs(ty) / 0.35); // hands off: the team finds the height of the next ring
+  py = max(py, (ground + 9 - D.y) * 0.09); py = min(py, (175 - D.y) * 0.05); py = clamp(py, -0.7, 0.8); D.pit += (py - D.pit) * (1 - exp(-dt * 3.2));
   D.v += ((D.boost ? 52 : D_V) - D.v) * (1 - exp(-dt * 1.5)); const go = D.v * dt, cp = cos(D.pit); D.x += sin(D.yaw) * cp * go; D.z += cos(D.yaw) * cp * go; D.y = max(D.y + sin(D.pit) * go, ground + 2);
   // the trail, a point every TR_S metres
   trOver += go; let m = floor(trOver / TR_S); trOver -= m * TR_S; const a = trAt * 3, ox = trail[a], oy = trail[a + 1], oz = trail[a + 2], bx = D.x - sin(D.yaw) * cp * trOver, by = D.y - sin(D.pit) * trOver, bz = D.z - cos(D.yaw) * cp * trOver;
