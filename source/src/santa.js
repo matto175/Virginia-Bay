@@ -8,7 +8,8 @@ let sLen = 0, sT = -1, sSaid = 0;
 const gifts = Array.from({ length: S_GIFTS }, () => new Float64Array(8));
 // golden dust behind the sleigh: position, birth time; a ring the shader reads (sh_snow.js)
 const SPARKS = 700, sparkData = new Float32Array(SPARKS * 4).fill(-1e3); let sparkAt = 0;
-const santaGone = () => sT < 0;
+const santaGone = () => sT < 0 && !DR.on;
+let sLook = 0; // seconds for which the view may turn up towards him by itself
 let sAuto = false, sNext = 45, sFlyby = 0; // flying by himself; when he comes next
 // near: he was called, and passes close to the camera, even if he is already in the sky. Otherwise a tour over the roofs
 function callSanta(near = true) {
@@ -26,7 +27,7 @@ function callSanta(near = true) {
   for (const d of [170, 420, 800, 1300]) P.push([SUN[0] * d, 118 + SUN[1] * d * 1.05, SUN[2] * d]);
   // keep the way clear of the great tree
   P.forEach((p, i) => { const d = hypot(p[0], p[2]); if (d < 30 && p[1] < 140) { const k = 30 / max(d, 1e-3); p[0] *= k; p[2] *= k; } sPath.set(p, i * 3); });
-  sLen = P.length; sT = 0; sSaid = near ? 0 : 1; sAuto = !near; sFlyby = sLen - 14; // the path point next to the camera
+  if (near) sLook = 9; sLen = P.length; sT = 0; sSaid = near ? 0 : 1; sAuto = !near; sFlyby = sLen - 14; // the path point next to the camera
   gifts.forEach((g, i) => { if (near && g[6] === 2) return; g[6] = 1; g[7] = (near ? sFlyby + i * 0.28 : 3.4 + i * 0.75) * S_KEY; hideAt(SANTA.gift + i); hideAt(SANTA.chute + i); });
 }
 // present i let go at (x, y, z), to land at (tx, tz)
@@ -43,7 +44,7 @@ function onPath(i, u, lat, s) {
   sAt(u, sP); sAt(u + 0.03, sQ); const fw = vnorm([sQ[0] - sP[0], (sQ[1] - sP[1]) * 0.8, sQ[2] - sP[2]]), sd = vnorm(vcross([0, 1, 0], fw)), up = vcross(fw, sd);
   putAt(i, sP[0] + sd[0] * lat, sP[1], sP[2] + sd[2] * lat, s, qBasis(sd, up, fw));
 }
-const sparkle = (x, y, z, t) => { const o = sparkAt * 4; sparkAt = (sparkAt + 1) % SPARKS; sparkData[o] = x + (Math.random() - 0.5) * 2.4; sparkData[o + 1] = y + Math.random() * 1.2; sparkData[o + 2] = z + (Math.random() - 0.5) * 2.4; sparkData[o + 3] = t; };
+const sparkle = (x, y, z, t) => { const o = sparkAt * 4; sparkAt = (sparkAt + 1) % SPARK_GOLD; sparkData[o] = x + (Math.random() - 0.5) * 2.4; sparkData[o + 1] = y + Math.random() * 1.2; sparkData[o + 2] = z + (Math.random() - 0.5) * 2.4; sparkData[o + 3] = t; };
 const lampOn = (x, y, z) => { for (const U of [UB[V_MAIN], UB[V_MIR]]) { U[O_SANTA] = x; U[O_SANTA + 1] = y; U[O_SANTA + 2] = z; } };
 function moveSanta(dt, t) {
   let light = 0;
@@ -85,7 +86,7 @@ function startDrive() {
   // take over where he is, or start behind the camera, over the roofs
   if (sT >= 0) { sAt(sT / S_KEY, sP); sAt(sT / S_KEY + 0.05, sQ); } else { sP[0] = F[CX]; sP[1] = max(F[CY] + 25, 50); sP[2] = F[CZ]; sQ[0] = sP[0] + sin(F[YAW]); sQ[2] = sP[2] - cos(F[YAW]); sQ[1] = sP[1]; }
   let yaw = atan2(sQ[0] - sP[0], sQ[2] - sP[2]); if (hypot(sP[0], sP[2]) > 420) { const k = 420 / hypot(sP[0], sP[2]); sP[0] *= k; sP[2] *= k; yaw = atan2(-sP[0], -sP[2]) + 0.6; } if (hypot(sP[0], sP[2]) < 60) { sP[0] = 0; sP[2] = 210; yaw = 0.8; }
-  sT = -1; Object.assign(DR, { on: true, x: sP[0], y: clamp(sP[1], 45, 120), z: sP[2], yaw, pit: 0, roll: 0, v: D_V, n: 0, clock: 0, done: false });
+  sT = -1; Object.assign(DR, { on: true, x: sP[0], y: clamp(sP[1], 42, 62), z: sP[2], yaw, pit: 0, roll: 0, v: D_V, n: 0, clock: 0, done: false });
   for (let i = 0; i < TR_N; i++) { const d = (TR_N - 1 - i) * TR_S; trail[i * 3] = DR.x - sin(yaw) * d; trail[i * 3 + 1] = DR.y; trail[i * 3 + 2] = DR.z - cos(yaw) * d; } trAt = TR_N - 1; trOver = 0;
   for (const g of gifts) { g[6] = 0; } for (let i = 0; i < S_GIFTS; i++) { hideAt(SANTA.gift + i); hideAt(SANTA.chute + i); }
   // eight houses round the city, each a fair way from the last
@@ -103,7 +104,7 @@ function onTrail(i, d, lat, s, roll) {
   backAt(d + 0.8, sP); backAt(max(0, d - 0.8), sQ); let fw = vnorm([sQ[0] - sP[0], (sQ[1] - sP[1]) * 0.85, sQ[2] - sP[2]]), sd = vnorm(vcross([0, 1, 0], fw)), up = vcross(fw, sd); const c = cos(roll), n = sin(roll), S = sd.map((v, k) => v * c + up[k] * n), U = up.map((v, k) => v * c - sd[k] * n);
   backAt(d, sP); putAt(i, sP[0] + S[0] * lat, sP[1] + S[1] * lat, sP[2] + S[2] * lat, s, qBasis(S, U, fw));
 }
-function dropGift() { const k = D_K; backAt(17.5 * k, sP); const i = gAt; gAt = (gAt + 1) % S_GIFTS; letGo(i, sP[0], sP[1], sP[2], sP[0] + sin(DR.yaw) * 8, sP[2] + cos(DR.yaw) * 8); return i; }
+function dropGift() { const k = D_K; backAt(17.5 * k, sP); const i = gAt; gAt = (gAt + 1) % S_GIFTS; letGo(i, sP[0], sP[1], sP[2], sP[0] + sin(DR.yaw) * 8, sP[2] + cos(DR.yaw) * 8); chime([19, 12, 7], 0.07, 0.07); return i; }
 function driveSleigh(dt, t) {
   const D = DR; let tx = D.tx, ty = D.ty;
   // the way is kept clear: round the great tree and the towers, back towards the city from too far out
@@ -111,7 +112,7 @@ function driveSleigh(dt, t) {
   shun(0, 0, 40, 122); for (let k = 0; k < 6; k++) shun(TWX[k], TWZ[k], 13, 22 + TOWER_HS[k]);
   const R = hypot(D.x, D.z), out = sstep(620, 780, R); if (out > 0) { const home = angd(atan2(-D.x, -D.z), D.yaw); tx = mix(tx, clamp(-home * 1.5, -1, 1), out); }
   D.roll += (tx * 0.55 - D.roll) * (1 - exp(-dt * 3)); D.yaw -= D.roll / 0.55 * 0.95 * dt; // to the right: the heading's angle shrinks
-  const low = max(floorAt(D.x, D.z), floorAt(D.x + sn * 22, D.z + cs * 22)), ground = R < 45 ? 40 : low; let py = ty * 0.55; py = max(py, (ground + 9 - D.y) * 0.09); py = min(py, (175 - D.y) * 0.05); py = clamp(py, -0.7, 0.8); D.pit += (py - D.pit) * (1 - exp(-dt * 3.2));
+  const low = max(floorAt(D.x, D.z), floorAt(D.x + sn * 22, D.z + cs * 22)), ground = R < 45 ? 40 : low; const aim_ = D.done ? null : D.goals[D.n]; let py = ty * 0.55; if (aim_ && abs(ty) < 0.35) py += clamp((aim_.y + 1 - D.y) / max(50, hypot(aim_.x - D.x, aim_.z - D.z)) * 1.3, -0.4, 0.4) * (1 - abs(ty) / 0.35); // hands off: the team finds the height of the next ring py = max(py, (ground + 9 - D.y) * 0.09); py = min(py, (175 - D.y) * 0.05); py = clamp(py, -0.7, 0.8); D.pit += (py - D.pit) * (1 - exp(-dt * 3.2));
   D.v += ((D.boost ? 52 : D_V) - D.v) * (1 - exp(-dt * 1.5)); const go = D.v * dt, cp = cos(D.pit); D.x += sin(D.yaw) * cp * go; D.z += cos(D.yaw) * cp * go; D.y = max(D.y + sin(D.pit) * go, ground + 2);
   // the trail, a point every TR_S metres
   trOver += go; let m = floor(trOver / TR_S); trOver -= m * TR_S; const a = trAt * 3, ox = trail[a], oy = trail[a + 1], oz = trail[a + 2], bx = D.x - sin(D.yaw) * cp * trOver, by = D.y - sin(D.pit) * trOver, bz = D.z - cos(D.yaw) * cp * trOver;
@@ -126,6 +127,6 @@ function driveSleigh(dt, t) {
     const dx = g.x - D.x, dz = g.z - D.z, d = hypot(dx, dz), hit = (X, Y, Z) => hypot(X - g.x, (Y - g.y) * 0.9, Z - g.z) < 12.5;
     putAt(SANTA.ring, g.x, g.y, g.z, 1 + 0.05 * sin(t * 4), qMul(qYaw(atan2(dx, dz)), qAxis(0, 0, 1, t * 0.7))); const n2 = D.goals[D.n + 1]; if (n2) putAt(SANTA.ring + 1, n2.x, n2.y, n2.z, 0.6, qYaw(atan2(n2.x - g.x, n2.z - g.z))); else hideAt(SANTA.ring + 1);
     if (hit(D.x, D.y, D.z) || hit(sx, sy, sz)) { const i = gAt; gAt = (gAt + 1) % S_GIFTS; letGo(i, sx, sy, sz, g.x, g.z); puff(g.x, g.y - 1, g.z, 90, 13, t); D.n++; chime([0, 4, 7, 12].map((q) => q + D.n)); if (D.n >= D.goals.length) { D.done = true; hideAt(SANTA.ring); hideAt(SANTA.ring + 1); } D.onHit?.(); }
-    D.dir = angd(atan2(dx, dz), D.yaw); D.dist = d; D.up = g.y - D.y;
+    D.dir = angd(atan2(dx, dz), D.yaw); D.dist = hypot(d, g.y - D.y); D.up = g.y - D.y;
   }
 }

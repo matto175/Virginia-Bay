@@ -1,10 +1,11 @@
-// Things to do: driving the sleigh, travelling with the Wise Men, noughts and crosses with a child, the tombola.
+// Things to do: walking with Virginia, driving the sleigh, travelling with the Wise Men, noughts and crosses, the tombola, snowballs.
 // PM is what is being played (0: flying freely); its panel is #y in template.html.
-const FREE = 0, KINGS_ = 1, SLEIGH = 2, TRIS = 3, TOMB = 4; let PM = FREE;
-const store = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v; } catch {} };
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const FREE = 0, KINGS_ = 1, SLEIGH = 2, TRIS = 3, TOMB = 4, WALK = 5, BALLGAME = 6, TRAVEL = 7; let PM = FREE, home = WALK; // home: how she gets about when no game is on, on foot or flying
 const local = (t, x, z) => [t.x + x * cos(t.yaw) + z * sin(t.yaw), t.z - x * sin(t.yaw) + z * cos(t.yaw)];
-const speak = (s, rate = 0.95, pitch = 1.1) => { try { if (musicOff()) return; const v = speechSynthesis.getVoices().find((v) => v.localService && /^it/i.test(v.lang)); if (!v) return; const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
+const speak = (s, rate = 0.95, pitch = 1.1) => { try { if (musicOff()) return; const v = voice(); if (!v) return; const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
+
+// an Italian voice installed on this device; browsers load the list only after the first question
+let voiceIt = null; const voice = () => { try { return voiceIt ||= speechSynthesis.getVoices().find((v) => v.localService && /^it/i.test(v.lang)); } catch { return null; } }; voice(); try { speechSynthesis.addEventListener('voiceschanged', voice); } catch {}
 
 // ---- noughts and crosses. cell k = row * 3 + column, rows towards the open side; 1 candy cane (X), 2 wreath (O)
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -23,15 +24,15 @@ function think(b, p, lv) {
 const names3 = () => (G3.mode === 'two' ? ['Bastoncini', 'Ghirlande'] : ['Tu', 'Il bambino']);
 function new3(first = 1) { G3.b.fill(0); G3.turn = G3.first = first; G3.over = 0; G3.win = null; G3.wait = 1.1; G3.joy = [0, 0]; say3(); }
 function say3(s) {
-  if (PM !== TRIS) return; const [a, b] = names3(), S = G3.score; $('y1').textContent = s || (G3.mode === 'two' ? (G3.turn === 1 ? 'Tocca ai bastoncini' : 'Tocca alle ghirlande') : G3.turn === 1 ? 'Tocca a te: clicca una casella' : 'Il bambino ci pensa…');
+  if (PM !== TRIS) return; const [a, b] = names3(), S = G3.score; $('y1').textContent = s || (G3.mode === 'two' ? (G3.turn === 1 ? 'Tocca ai bastoncini' : 'Tocca alle ghirlande') : G3.turn === 1 ? `Tocca a te: ${mob ? 'tocca' : 'clicca'} una casella` : 'Il bambino ci pensa…');
   $('y2').textContent = `${a} ${S[0]} · ${b} ${S[1]} · Pari ${S[2]}`;
 }
 function put3(k) {
   if (G3.b[k] || G3.over) return; const p = G3.turn; G3.b[k] = p; G3.age[k] = 0; G3.reach[p - 1] = 1; G3.turn = 3 - p; G3.wait = 1.3 + Math.random() * 0.9; if (PM === TRIS) chime([p === 1 ? 7 : 3], 0, 0.12);
   const w = winLine(G3.b), full = G3.b.every((v) => v);
   if (w || full) {
-    G3.over = 1; G3.win = w || null; G3.wait = PM === TRIS ? 1e9 : 4; if (w) G3.joy[p - 1] = 1;
-    if (PM === TRIS) { const S = G3.score; S[w ? p - 1 : 2]++; const me = w && (p === 1 || G3.mode === 'two'); say3(!w ? 'Pari! Bravi tutti e due' : G3.mode === 'two' ? `Tris! Vincono ${p === 1 ? 'i bastoncini' : 'le ghirlande'}` : p === 1 ? 'Tris! Hai vinto!' : 'Tris del bambino! Riprova'); chime(me ? [0, 4, 7, 12, 16] : w ? [7, 4, 0] : [4, 4], 0.12); if (me) { const t = TABLES[0]; puff(t.x, LAND + 1, t.z, 70, 2.6, F[TIME]); } }
+    G3.over = 1; G3.ended = performance.now(); G3.win = w || null; G3.wait = PM === TRIS ? 1e9 : 4; if (w) G3.joy[p - 1] = 1;
+    if (PM === TRIS) { const S = G3.score; S[w ? p - 1 : 2]++; const me = w && (p === 1 || G3.mode === 'two'); say3(!w ? 'Pari! Bravi tutti e due' : G3.mode === 'two' ? `Tris! Vincono ${p === 1 ? 'i bastoncini' : 'le ghirlande'}` : p === 1 ? 'Tris! Hai vinto!' : 'Questa volta fa tris il bambino. Rivincita?'); chime(me ? [0, 4, 7, 12, 16] : w ? [7, 4, 0] : [4, 4], 0.12); if (me) { if (G3.mode === 'cpu') finish('tris'); const t = TABLES[0]; puff(t.x, LAND + 1, t.z, 70, 2.6, F[TIME]); } }
   } else say3();
 }
 function moveTables(dt, t) {
@@ -56,7 +57,7 @@ function cellAt(px, py) {
 const mine3 = () => !G3.over && (G3.mode === 'two' || G3.turn === 1);
 
 // ---- the tombola: real rules, all at one screen; people and children of the city (played by the computer)
-const TB = { pl: [], out: [], left: [], won: [], cheer: [0, 0, 0, 0], auto: 0, on: false, self: true };
+const TB = { pl: [], out: [], left: [], won: [], cheer: [0, 0, 0, 0], auto: 0, on: false, self: true, top: 5, fast: false };
 const PRIZES = [['Ambo', 10], ['Terna', 15], ['Quaterna', 20], ['Cinquina', 30], ['Tombola', 60]];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function card() { // 3 rows of 9, five numbers a row; tens by column, 1 to 3 in each
@@ -76,14 +77,16 @@ function tombSetup() {
   const draw = (L) => { list.textContent = ''; L.forEach(([n, h], i) => { const r = el('div'), a = el('input'), s = el('select'), x = el('button', 'x', '✕'); a.value = n; a.maxLength = 14; a.setAttribute('aria-label', 'Nome'); [['Gioca qui', 1], ['Bambino del gioco', 0]].forEach(([t, v]) => { const o = el('option', '', t); o.value = v; s.append(o); }); s.value = h; s.setAttribute('aria-label', 'Chi gioca'); x.setAttribute('aria-label', 'Togli'); x.onclick = () => { const q = read(); q.splice(i, 1); draw(q); }; r.append(a, s); if (L.length > 1) r.append(x); list.append(r); }); add.style.display = L.length < 6 ? '' : 'none'; };
   const add = el('button', 'btn', '+ Aggiungi un giocatore'), go = el('button', 'btn go', 'Comincia'); add.onclick = () => { const q = read(); q.push([CITY.find((c) => !q.some((p) => p[0] === c)) || 'Amico', 0]); draw(q); };
   go.onclick = () => { const q = read(); store('vbTombola', JSON.stringify(q)); store('vbCartelle', cards.value); tombStart(q, +cards.value); };
-  box.append(el('h2', '', 'La tombola di Natale'), el('p', '', 'Chi gioca? Fino a sei, tutti davanti a questo schermo.'), list, add, cards, go); w.append(box); draw(L);
+  const len = el('select'); [['Partita breve, fino alla cinquina', 5], ['Partita lunga, fino alla tombola', 6]].forEach(([t, v]) => { const o = el('option', '', t); o.value = v; len.append(o); }); len.value = store('vbDurata') || 5; len.setAttribute('aria-label', 'Durata'); const save = () => { TB.top = +len.value; store('vbDurata', len.value); };
+  const quick = el('button', 'btn go', 'Gioca subito'); quick.onclick = () => { save(); tombStart(read(), +cards.value); TB.run.onclick(); }; go.className = 'btn'; const start = go.onclick; go.onclick = () => { save(); start(); };
+  const more = el('details', 'more'); more.append(el('summary', '', 'Scegli i giocatori'), list, add, cards, len, go); box.append(el('h2', '', 'La tombola di Natale'), el('p', '', 'Da uno a sei giocatori, tutti davanti a questo schermo.'), quick, more); w.append(box); draw(L);
 }
 function tombStart(L, n) {
   const w = $('t'); w.textContent = ''; Object.assign(TB, { on: true, out: [], left: shuffle(Array.from({ length: 90 }, (_, i) => i + 1)), won: [], auto: 0, wait: 0 });
   TB.pl = L.map(([name, human]) => ({ name, human, sweets: 0, cards: Array.from({ length: n }, card) }));
-  const G = el('div', 'game'), side = el('div', 'side'), main = el('div', 'main'); TB.ball = el('div', 'ball', '?'); TB.msg = el('p', 'msg', 'Pronti? Estrai il primo numero!'); TB.msg.setAttribute('role', 'status'); TB.btn = el('button', 'btn go', 'Estrai un numero'); TB.btn.onclick = extract; TB.run = el('button', 'btn', 'Estrai da solo'); TB.run.onclick = () => { TB.auto = TB.auto ? 0 : 1; TB.wait = 0.2; TB.run.textContent = TB.auto ? 'Ferma' : 'Estrai da solo'; };
+  const G = el('div', 'game'), side = el('div', 'side'), main = el('div', 'main'); TB.ball = el('div', 'ball', '?'); TB.msg = el('p', 'msg', 'Pronti? Estrai il primo numero!'); TB.msg.setAttribute('role', 'status'); TB.btn = el('button', 'btn go', 'Estrai un numero'); TB.btn.onclick = extract; TB.run = el('button', 'btn', 'Estrai da solo'); TB.run.onclick = () => { TB.auto = TB.auto ? 0 : 1; TB.wait = 0.2; TB.run.textContent = TB.auto ? 'Ferma' : 'Estrai da solo'; }; TB.pace = el('button', 'btn', TB.fast ? 'Ritmo: veloce' : 'Ritmo: calmo'); TB.pace.onclick = () => { TB.fast = !TB.fast; TB.pace.textContent = TB.fast ? 'Ritmo: veloce' : 'Ritmo: calmo'; };
   const lab = el('label', 'self'), ck = el('input'); ck.type = 'checkbox'; ck.checked = TB.self; ck.onchange = () => { TB.self = ck.checked; if (TB.self) paintCards(true); }; lab.append(ck, ' Copri i numeri da solo');
-  TB.prz = el('ul', 'prz'); PRIZES.forEach(([p, c]) => { const li = el('li'); li.append(el('b', '', p), el('span', '', `${c} caramelle`)); TB.prz.append(li); }); side.append(TB.ball, TB.msg, TB.btn, TB.run, lab, TB.prz);
+  TB.prz = el('ul', 'prz'); PRIZES.slice(0, TB.top - 1).forEach(([p, c]) => { const li = el('li'); li.append(el('b', '', p), el('span', '', `${c} caramelle`)); TB.prz.append(li); }); side.append(TB.ball, TB.msg, TB.btn, TB.run, TB.pace, lab, TB.prz);
   const all = el('div', 'cards'); for (const p of TB.pl) { p.box = el('section', p.human ? 'pl' : 'pl cpu'); p.tag = el('h3', '', p.name); p.box.append(p.tag); p.cells = []; for (const C of p.cards) { const g = el('div', 'card'); for (const r of C) for (const v of r) { const b = el(v && p.human ? 'button' : 'i', v ? 'n' : '', v || ''); if (v) { p.cells.push([v, b]); if (p.human) b.onclick = () => { if (TB.out.includes(v)) { b.className = 'n on'; chime([5], 0, 0.08); } }; } g.append(b); } p.box.append(g); } all.append(p.box); }
   const board = el('div', 'board'); TB.cell = [0]; for (let i = 1; i <= 90; i++) { const c = el('i', '', i); TB.cell.push(c); board.append(c); } main.append(all, board); G.append(side, main); w.append(G); TB.btn.focus();
 }
@@ -93,10 +96,10 @@ function extract() {
   const lv = TB.won.length, need = lv + 2, has = (p) => p.cards.some((C) => { const rows = C.map((r) => r.filter((x) => x && TB.out.includes(x)).length); return need < 6 ? rows.some((n) => n >= need) : rows.every((n) => n === 5); }), W = TB.pl.filter(has); let said = `${v}`;
   if (W.length) {
     const [name, sweets] = PRIZES[lv], who = W.map((p) => p.name).join(' e '); TB.won.push(who); const each = floor(sweets / W.length); W.forEach((p) => { p.sweets += each; }); TB.pl.forEach((p) => { p.tag.textContent = `${p.name} · ${p.sweets} caramelle`; });
-    const li = TB.prz.children[lv]; li.className = 'on'; li.lastChild.textContent = who; TB.msg.textContent = `${name}! ${who}, ${each} caramelle`; said = `${v}. ${name} per ${who}!`; chime(need === 6 ? [0, 4, 7, 12, 7, 12, 16, 19] : [0, 4, 7], 0.12); TB.cheer = TB.cheer.map(() => 1); TB.wait = 7;
+    const li = TB.prz.children[lv]; li.className = 'on'; li.lastChild.textContent = who; TB.msg.textContent = `${name}! ${who}, ${each} caramelle`; said = `${v}. ${name} per ${who}!`; chime(need === 6 ? [0, 4, 7, 12, 7, 12, 16, 19] : [0, 4, 7], 0.12); TB.cheer = TB.cheer.map(() => 1); TB.wait = TB.fast ? 3.5 : 7;
     const t = TABLES[1]; puff(t.x, LAND + 1, t.z, 60, 3.4, F[TIME]);
-    if (need === 6) { TB.on = false; const top = max(...TB.pl.map((p) => p.sweets)); TB.msg.textContent += `. In testa: ${TB.pl.filter((p) => p.sweets === top).map((p) => p.name).join(' e ')}, con ${top} caramelle.`; TB.btn.textContent = 'Giochiamo ancora'; TB.btn.onclick = tombSetup; TB.run.style.display = 'none'; }
-  } else { TB.msg.textContent = `È uscito il ${v}. ${90 - TB.out.length} numeri nel cestino.`; TB.wait = 4.5; }
+    if (need === TB.top) { TB.on = false; TB.pace.style.display = 'none'; const top = max(...TB.pl.map((p) => p.sweets)); TB.msg.textContent += `. In testa: ${TB.pl.filter((p) => p.sweets === top).map((p) => p.name).join(' e ')}, con ${top} caramelle.`; TB.btn.textContent = 'Giochiamo ancora'; TB.btn.onclick = tombSetup; TB.run.style.display = 'none'; finish('tombola'); }
+  } else { TB.msg.textContent = `È uscito il ${v}. ${90 - TB.out.length} numeri nel cestino.`; TB.wait = TB.fast ? 1.5 : 4.5; }
   speak(said);
 }
 
@@ -105,27 +108,39 @@ const CHAP = ['I Re Magi attraversano il deserto dietro alla stella cometa', 'Ec
 const btns = (L) => { const b = $('y3'); b.textContent = ''; for (const [t, f, on] of L) { const e = el('button', on ? 'on' : '', t); e.onclick = () => { e.blur(); f(); }; b.append(e); } };
 function play(m) {
   if (PM === m) { if (m === KINGS_) nextChapter(); return; }
-  if (PM) leave(); if (document.pointerLockElement) document.exitPointerLock(); release(); PM = m; canvas.className = ''; body.classList.add('y'); $('y1').textContent = $('y2').textContent = ''; $('ar').style.display = m === SLEIGH ? '' : 'none'; btns([]); $('y').className = 'm' + m; note.className = '';
-  if (m === KINGS_) { shotI = 0; shotT = 0; shotCut = true; chap = -1; btns([['Prossima tappa', nextChapter]]); }
+  if (sheet) shut(); if (PM) leave(true); if (document.pointerLockElement) document.exitPointerLock(); release(); PM = m; canvas.className = '';
+  if (m === WALK) { home = WALK; body.classList.add('w'); toggleText(); canvas.className = 'd'; if (!HERO.seen) placeHero(1.4, 171, PI); WC.cut = 1; return; }
+  body.classList.add('y'); $('y1').textContent = $('y2').textContent = ''; $('ar').style.display = m === SLEIGH ? '' : 'none'; btns([]); $('y').className = 'm' + m; note.className = '';
+  if (m === KINGS_) { shotI = 0; shotT = 0; shotCut = true; chap = -1; btns([['Prossima tappa', nextChapter], ['Cambia visuale', () => { shotI++; shotT = 0; shotCut = true; }]]); }
   if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Fai scorrere il dito per guidare: attraversa gli anelli d’oro!' : 'Sposta il mouse per guidare: attraversa gli anelli d’oro!', 6); }
   if (m === TRIS) { G3.mode = 'cpu'; G3.score = [0, 0, 0]; new3(); trisBtns(); }
+  if (m === BALLGAME) { startMatch(); canvas.className = 'c'; body.classList.add('w'); btns([['Ricomincia', startMatch]]); }
   if (m === TOMB) { $('t').style.display = 'grid'; tombSetup(); }
   shotT = 0;
 }
 const sleighBtns = () => btns([['Lascia un dono', dropGift], ['Ricomincia', () => { startDrive(); DR.cut = 1; }]]);
 const trisBtns = () => btns([...['Facile', 'Medio', 'Difficile'].map((t, i) => [t, () => { G3.mode = 'cpu'; G3.lv = i; G3.score = [0, 0, 0]; new3(); trisBtns(); }, G3.mode === 'cpu' && G3.lv === i]), ['In due', () => { G3.mode = 'two'; G3.score = [0, 0, 0]; new3(); trisBtns(); }, G3.mode === 'two'], ['Nuova partita', () => new3(3 - G3.first)]]);
 const nextChapter = () => { skipChapter(F[TIME]); shotI = 0; shotT = 0; shotCut = true; chap = -1; };
-const hit = () => { if (!DR.done) { tell(['Bravissima!', 'Centro!', 'Dono consegnato!', 'Giù dal camino!'][DR.n % 4], 1.8); return; } const s = round(DR.clock), old = +store('vbSlitta') || 0, rec = !old || s < old; if (rec) store('vbSlitta', s); tell(`Tutti i doni consegnati in ${clockOf(s)}!${rec ? ' È il tuo record!' : ''}`, 9); chime([0, 4, 7, 12, 16, 19, 24], 0.13); };
+const hit = () => { if (DR.done) finish('slitta'); if (!DR.done) { tell(['Bravissima!', 'Centro!', 'Dono consegnato!', 'Giù dal camino!'][DR.n % 4], 1.8); return; } const s = round(DR.clock), old = +store('vbSlitta') || 0, rec = !old || s < old; if (rec) store('vbSlitta', s); tell(`Tutti i doni consegnati in ${clockOf(s)}!${rec ? ' È il tuo record!' : ''}`, 9); chime([0, 4, 7, 12, 16, 19, 24], 0.13); };
 const clockOf = (s) => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`;
-function leave() {
-  const m = PM; if (!m) return; PM = FREE; body.classList.remove('y'); release(); mdx = mdy = lkx = lky = l2x = l2y = 0; F[VX] = F[VY] = F[VZ] = 0; canvas.className = '';
+// flying or on foot
+const toggleText = () => { $('xw').lastChild.textContent = home === WALK ? 'Vola' : 'Cammina'; };
+function flyOrWalk() {
+  if (home === WALK) { home = FREE; if (PM) leave(true); F[CY] += 1.5; toggleText(); tell(mob ? 'Tieni il dito giù per volare' : 'Tieni premuto il mouse per volare, spostalo per girare', 4); }
+  else { placeHero(F[CX] + 5 * sin(F[YAW]), F[CZ] - 5 * cos(F[YAW]), PI - F[YAW]); play(WALK); }
+}
+// stop playing; `stay`: another game or the menu follows, so do not go back to walking
+function leave(stay) {
+  const m = PM; if (!m) return; PM = FREE; body.classList.remove('y', 'w'); JOY.on = false; ptr.clear(); release(); mdx = mdy = lkx = lky = l2x = l2y = 0; F[VX] = F[VY] = F[VZ] = 0; canvas.className = '';
   if (m === SLEIGH) stopDrive(); if (m === TRIS) { G3.mode = 'auto'; G3.over = 1; G3.wait = 2; } if (m === TOMB) { TB.on = false; TB.auto = 0; $('t').style.display = 'none'; $('t').textContent = ''; try { speechSynthesis.cancel(); } catch {} }
-  if (m === SLEIGH && F[CY] > 60) F[PIT] = -0.25;
+  if (m === BALLGAME) endMatch(); if (m === SLEIGH && F[CY] > 60) F[PIT] = -0.25;
+  if (!stay && home === WALK) { if (m === KINGS_ && hypot(cLead[0], cLead[2]) < 440) placeHero(cLead[0] + 3 * cLead[4] - 3 * cLead[3], cLead[2] - 3 * cLead[3] - 3 * cLead[4], atan2(cLead[3], cLead[4])); if (m === BALLGAME) HERO.v = 0; play(WALK); }
 }
 // the camera glides to (x, y, z) looking at (tx, ty, tz)
 const glide = (dt, ...T) => { const e = shotT === 0 ? 1 : 1 - exp(-dt * 2.5); shotT += dt; for (let i = 0; i < 6; i++) P6[i] += (T[i] - P6[i]) * e; if (e === 1) F[RESET] = 1; aim(); };
 function playFrame(dt) {
-  if (PM === KINGS_) { followCaravan(dt); const c = chapterOf(); if (c !== chap) { chap = c; $('y1').textContent = CHAP[c]; } $('y2').textContent = ''; }
+  if (PM === WALK) { walkFrame(dt, F[TIME]); return; } if (PM === BALLGAME) { walkFrame(dt, F[TIME]); matchFrame(dt); return; } if (PM === TRAVEL) { travelFrame(dt); return; }
+  if (PM === KINGS_) { followCaravan(dt); const c = chapterOf(); if (c !== chap) { chap = c; $('y1').textContent = CHAP[c]; speak(CHAP[c], 0.9, 1); } if (c === 3) finish('magi'); $('y2').textContent = ''; }
   else if (PM === SLEIGH) {
     const D = DR, dz = (v) => { const a = abs(v) - 0.07; return a <= 0 ? 0 : min(1, a * 1.5) * Math.sign(v); }; let tx, ty;
     if (tN > 0) { const s = 4 / min(innerWidth, innerHeight); tx = clamp((tx_() - tx0) * s, -1, 1); ty = -clamp((ty_() - ty0) * s, -1, 1); } else if (mob) tx = ty = 0; else { tx = dz(mx / innerWidth * 2 - 1); ty = -dz(my / innerHeight * 2 - 1); }
@@ -138,8 +153,12 @@ function playFrame(dt) {
 }
 const tx_ = () => tx, ty_ = () => ty;
 function playKey(e) { // true if the key was for the game
-  const c = e.code; if (c === 'Escape') { leave(); return true; }
+  const c = e.code; if (c === 'Escape') { if (PM === WALK) ui(true); else leave(); return true; }
+  if (PM === WALK || PM === BALLGAME) {
+    if (c === 'Space') { e.preventDefault(); hop = 1; return true; } if (c === 'KeyX') { hurl(); return true; }
+    if (PM === BALLGAME) return !/^(Key[WASDGRTOMH]|Arrow\w+|Shift\w+)$/.test(c); if (/^Digit[1-9]$/.test(c)) { home = FREE; leave(true); toggleText(); } return c === 'KeyV' || c === 'KeyC';
+  }
   if (PM === SLEIGH && c === 'Space') { e.preventDefault(); dropGift(); return true; }
   if (PM === TRIS && /^(Digit|Numpad)[1-9]$/.test(c)) { if (mine3()) put3(+c.slice(-1) - 1); return true; }
-  return PM === TRIS || PM === TOMB ? !/^Key[RGTOB]$/.test(c) : /^Digit/.test(c);
+  return PM === TRIS || PM === TOMB ? !/^Key[RGTOBPM]$/.test(c) : /^Digit/.test(c);
 }

@@ -203,12 +203,44 @@ fn reinPose(p: vec3f, n: vec3f, part: u32) -> KP {
 // b = how far a seated child reaches. Vertices carry a bone and how far it pulls them, so limbs bend softly.
 // kinds: 0 still, 1 person, 2 camel, 3 flying reindeer, 4 Father Christmas, 5 seated child, 6 donkey, 7 sheep
 const RIGD = array<vec4f, 4>(vec4f(1.5, .63, -.66, .92), vec4f(.98, .38, -.42, .56), vec4f(.88, .36, -.38, .48), vec4f(.42, .22, -.23, .24)); // hip height, fore and hind legs, knee height
-const RIGM = array<vec4f, 4>(vec4f(6.6, .34, .62, .05), vec4f(8.5, .8, 1.1, .05), vec4f(9.6, .36, .7, .06), vec4f(13., .42, .6, .05)); // steps rad/s, swing, knee bend, nod
+const RIGM = array<vec4f, 4>(vec4f(6.6, .42, .62, .05), vec4f(8.5, .8, 1.1, .05), vec4f(9.6, .5, .8, .06), vec4f(17., .55, .7, .05)); // steps rad/s, swing, knee bend, nod
 fn turnY(p: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(p.x * c + p.z * s, p.y, p.z * c - p.x * s); }
+// a child on foot (bambini.js): tint r = where in the stride, g = how fast (0 still, .5 walk, 1 run), b = action * 32 + how
+// much of it (0-31): 1 wave, 2 cheer, 3 throw (wind up, then let go), 4 look up, 5 crouch, 6 laugh, 7 arms out (balance)
+fn childPose(p0: vec3f, n0: vec3f, bone: u32, w: f32, tint: vec4f, T: f32) -> KP {
+  var p = p0; var n = n0; let ph = tint.r * 6.2831853; let g = tint.g; let bb = u32(tint.b * 255. + .5); let act = bb >> 5u; let k = f32(bb & 31u) / 31.;
+  let cr = select(0., k, act == 5u); let hipY = .54;
+  if (bone == 6u) { // the head: nods with the steps, looks about when idle, up at the sky, down at the snow
+    let pv = vec3f(0., .98, 0.); let nod = select(0., -.55 * k, act == 4u) + select(0., .12 * sin(T * 11.) * k, act == 6u) + .35 * cr + .05 * sin(ph * 2.) * g;
+    let a = .4 * sin(T * .5 + ph) * (1. - ss(0., .2, g)) * select(1., 0., act != 0u) * w; p = turnY(p, a); n = turnY(n, a); p = pv + rotX(p - pv, nod * w); n = rotX(n, nod * w);
+  }
+  if (bone == 1u || bone == 2u) { // arms swing against the legs
+    let sx = select(-1., 1., bone == 2u); let pv = vec3f(sx * .125, .87, 0.); let throwing = act == 3u && sx > 0.;
+    var a = sx * (.75 * g + .12 * ss(0., .3, g)) * sin(ph) - .55 * ss(.55, 1., g) + .04 * sin(T * 1.7 + sx); var u = sx * (.05 + .04 * sin(T * 1.5));
+    if (act == 1u && sx > 0.) { u = mix(u, 2.35 + .38 * sin(T * 9.), k); a *= 1. - k; }
+    if (act == 2u) { u = sx * mix(.05, 2.5 + .25 * sin(T * 10. + sx), k); a *= 1. - k; }
+    if (throwing) { a = mix(a, select(mix(-2.9, -.7, ss(.55, .8, k)), mix(-.3, -2.9, ss(0., .4, k)), k < .5), ss(0., .1, k) * ss(1., .85, k)); }
+    if (act == 5u) { a = mix(a, -1., k); }
+    if (act == 7u) { u = sx * (1.35 + .2 * sin(T * 3. + sx)) * k; a *= 1. - k; }
+    p = pv + rotX(rotZ(p - pv, u * w), a * w); n = rotX(rotZ(n, u * w), a * w);
+  }
+  if (bone == 3u || bone == 4u || bone == 7u || bone == 8u) {
+    let sx = select(-1., 1., (bone & 3u) == 3u); let o = ph + select(3.14159, 0., sx > 0.); let pv = vec3f(sx * .07, hipY, 0.);
+    let a = -.95 * g * sin(o) - 1.25 * cr; let b = (1.5 * g * max(0., cos(o)) + .1 * g) + 2. * cr;
+    if (bone > 4u) { let kv = vec3f(sx * .075, .29, .02); p = kv + rotX(p - kv, b * w); n = rotX(n, b * w); p = pv + rotX(p - pv, a); n = rotX(n, a); }
+    else { p = pv + rotX(p - pv, a * w); n = rotX(n, a * w); }
+  } else { // the body leans into the run, twists a little, breathes
+    let up = ss(.5, .62, p.y); let lean = (.16 * g * g + .3 * cr - select(0., .06 * k, act == 6u)) * up; let c = vec3f(0., .52, 0.); p = c + rotX(p - c, lean); n = rotX(n, lean);
+    let tw = .12 * g * sin(ph) * up; p = turnY(p, tw); n = turnY(n, tw); p.y += .004 * sin(T * 2.2) * up; p.x += .012 * sin(ph) * g;
+  }
+  p.y += (.05 + .05 * g) * g * abs(cos(ph)) - .24 * cr; if (act == 2u) { p.y += .16 * k * abs(sin(T * 6.)); } if (act == 6u) { p.y += .02 * k * abs(sin(T * 11.)); }
+  return KP(p, n);
+}
 fn rigPose(p0: vec3f, n0: vec3f, ec: f32, tint: vec4f) -> KP {
   let e = u32(ec * 255. + .5); let bone = e >> 4u; let w = f32(e & 15u) / 15.; let kind = u32(tint.a * 255. + .5);
   let T = view.cam.w * view.misc.w; let f0 = tint.r * 6.2831853; let g = tint.g; var p = p0; var n = n0;
-  if (kind == 0u) { return KP(p, n); }
+  if (kind == 0u || kind > 8u) { return KP(p, n); }
+  if (kind == 8u) { return childPose(p, n, bone, w, tint, T); }
   if (bone == 12u || (bone == 6u && kind != 2u && kind != 3u && kind < 6u)) { // heads look about, now and then
     let a = w * (.3 * sin(T * .43 + f0) * ss(-.2, .5, sin(T * .27 + f0 * 2.)) ) * (1. - .6 * g); p = turnY(p, a); n = turnY(n, a);
   }
@@ -220,7 +252,7 @@ fn rigPose(p0: vec3f, n0: vec3f, ec: f32, tint: vec4f) -> KP {
       // camels pace (both legs of a side together), the others step diagonally, reindeer bound
       var o = select(0., 3.14159, right) + select(.7, 0., hind);
       if (kind >= 6u) { o = select(0., 3.14159, right != hind); } if (kind == 3u) { o = select(0., 2.5, hind) + select(0., .5, right); }
-      let a = Q.y * sin(ph + o) * go + select(0., select(-.3, .25, hind), kind == 3u); let b = Q.z * max(0., cos(ph + o)) * go + select(0., select(.5, .2, hind), kind == 3u);
+      let a = Q.y * sin(ph + o) * go + select(0., select(-.3, .25, hind), kind == 3u); let b = Q.z * max(0., -cos(ph + o)) * go + select(0., select(.5, .2, hind), kind == 3u);
       let hz = select(D.y, D.z, hind); let pv = vec3f(0., D.x, hz);
       if (bone > 4u) { let kv = vec3f(0., D.w, hz); p = kv + rotX(p - kv, b * w); n = rotX(n, b * w); p = pv + rotX(p - pv, a); n = rotX(n, a); }
       else { p = pv + rotX(p - pv, a * w); n = rotX(n, a * w); }
@@ -229,9 +261,9 @@ fn rigPose(p0: vec3f, n0: vec3f, ec: f32, tint: vec4f) -> KP {
     if (bone == 10u) { p.x += w * .12 * sin(T * 2.3 + f0); }
     let r = select(.02, .035, k == 0u) * go; p.y += r * sin(ph * 2.); let pv = vec3f(0., D.x, 0.); p = pv + rotX(p - pv, r * .6 * sin(ph * 2. + .8)); p.x += r * .8 * sin(ph) * p.y / D.x;
   } else if (kind == 1u) {
-    let ph = T * 8.4 + f0; let side = clamp(p.x / .12, -1., 1.); let a = .4 * sin(ph) * g;
+    let ph = T * 9.6 + f0; let side = clamp(p.x / .12, -1., 1.); let a = .46 * sin(ph) * g;
     if (bone == 1u || bone == 2u) { let sx = select(-1., 1., bone == 1u); let pv = vec3f(sx * .16, 1.36, 0.); let b = w * (-.75 * a * sx + .03 * sin(T * 1.1 + f0)); p = pv + rotX(p - pv, b); n = rotX(n, b); }
-    if (bone == 3u || bone == 4u) { let sx = select(-1., 1., bone == 3u); let pv = vec3f(0., .92, 0.); p = pv + rotX(p - pv, a * sx); p.y += .07 * max(0., cos(ph) * sx) * g; }
+    if (bone == 3u || bone == 4u) { let sx = select(-1., 1., bone == 3u); let pv = vec3f(0., .92, 0.); p = pv + rotX(p - pv, a * sx); p.y += .07 * max(0., -cos(ph) * sx) * g; }
     if (bone == 5u) { p.z -= w * (.3 * a * 2. * side) + w * w * .05 * g; p.x += w * .012 * sin(T * 2. + f0 + p.y * 5.); }
     p.y += .022 * abs(cos(ph)) * g; p.x += .02 * sin(ph) * g * p.y; if (bone != 3u && bone != 4u) { p.y += .004 * sin(T * 1.5 + f0) * ss(.9, 1.3, p.y); }
   } else if (kind == 4u) {
@@ -266,6 +298,7 @@ fn transform(v: VI) -> VO {
     wp.y = seaWave(wp.xz, clamp(vec4f(2.) - length(lp.xz) * ${((SEA_GROW - 1) * SEAK).toFixed(4)} * vec4f(.1765, .2857, .4615, .75), vec4f(0.), vec4f(1.))).x;
   }
   if ((mat == 7u || mat == 11u || mat >= 32u) && it.rad < 45.) { wp += sway(wp, lp.y, v.ext.w, mat >= 32u); }
+  if (it.tint == 0xfffffffeu) { wp += sway(wp, lp.y, 0., false); } // the lights on a tree move with it
   var n = qrot(q, vn / s);
   // small lights swell with distance, so a string of them never falls between pixels
   if (mat == 20u && v.nrm.w > .7) { wp += n * clamp(distance(wp, view.lodc.xyz) * .0011 - .03, 0., .5) * view.misc.w; }

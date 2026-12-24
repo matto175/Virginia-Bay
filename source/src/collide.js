@@ -51,7 +51,8 @@ function surfaceAt(x, z, y0) {
   if (r < ro + 0.66) {
     let f = LAND;
     if (r < 92 && r > 56.5 && lat < STAIR.hw + 0.6) f = stairY(r) + (lat > STAIR.hw ? 0.95 : 0); // stairway and its cheek walls
-    else if (r < 18.6) f = treeY(r);
+    else if (r < 2.4) f = treeY(r);
+    else if (r < 18.6) { deck(treeY(r) - CLEAR, 42.2 + CLEAR - CLEAR_W, y0); if (COL[1] < 1e8) COL[1] = 48.4; return; } // on the boughs, or under them by the presents
     else if (r < 21) f = 42.2;
     else if (r < 43.5) { f = 39.95 - CLEAR + CLEAR_W; COL[2] = 1; } // ring pool
     else if (r < 58) f = 40; // plaza and ledges (kerbs below the clearance)

@@ -279,9 +279,9 @@ const tWhite = tex(1, 1, 'rg16float', RT | TU.COPY_DST), tDummyD = tex(1, 1, DEP
 Q.writeTexture({ texture: tWhite }, new Uint16Array([0x3c00, 0x3c00]), {}, [1, 1]);
 
 // snow and the sleigh's golden dust, over the finished picture
-const lSnow = layout('udtr'), mSnow = mod(W_SNOW, 'snow'), bSparks = buf(sparkData, BU.STORAGE);
+const lSnow = layout('udtrr'), mSnow = mod(W_SNOW, 'snow'), bSparks = buf(sparkData, BU.STORAGE), bFx = buf(fxData, BU.STORAGE);
 const flakePipe = (n) => device.createRenderPipeline({ layout: plOf(lSnow), vertex: { module: mSnow, entryPoint: 'vs' + n }, fragment: { module: mSnow, entryPoint: 'fs' + n, targets: [{ format: FMT, blend: PREMUL }] } });
-const pSnow = flakePipe('Snow'), pSpark = flakePipe('Spark'), pComet = flakePipe('Comet'); let bgSnow;
+const pSnow = flakePipe('Snow'), pSpark = flakePipe('Spark'), pComet = flakePipe('Comet'), pFire = flakePipe('Fire'), pBlob = flakePipe('Blob'); let bgSnow;
 
 // timing (GPU timestamp queries, one pair per stage)
 const PASSES = ['waves', 'cull', 'shadow', 'mirror', 'gbuffer', 'ao', 'light', 'transp', 'taa', 'bloom', 'post'], NP = PASSES.length;
@@ -363,7 +363,7 @@ function resize() {
   for (let i = NB - 1; i > 0; i--) { bloomPass.push({ colorAttachments: [colorAtt(bl[i - 1].createView(), false)], timestampWrites: i === 1 ? tsE(9) : undefined }); for (const k of [0, 1]) bloomBG[k].push(blitBG(bl[i].createView())); }
   passPost = { colorAttachments: [{ view: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }], timestampWrites: tsBE(10) };
   bgPost = [0, 1].map((i) => group(lPost, [ubo[V_MAIN], sLin, hist[i], bl[0]]));
-  bgSnow = group(lSnow, [ubo[V_MAIN], g[3], tTop, bSparks]);
+  bgSnow = group(lSnow, [ubo[V_MAIN], g[3], tTop, bSparks, bFx]);
   cpA = { texture: tA }; cpB = { texture: tB }; cpD = { texture: g[3] }; cpDc = { texture: tDc }; cpSize = [W, H];
   // start a new size from the old picture: with no history every resolution change would flash
   if (old) {
@@ -418,7 +418,7 @@ function render() {
   for (let k = 0; k < 5; k++) { const o = O_PL + k * 4; if (U[o + 1] * WATER + U[o + 3] < -445) mir = 0; }
   U[O_PULSE + 3] = mir;
   // Father Christmas moves on the scene's clock
-  if (!santaGone()) F[SPK] = t + 5; { const d = clamp(t - F[SLT], 0, 0.1); moveSanta(d, t); moveCaravan(d, t); moveTables(d, t); if (cPuff || !santaGone()) { cPuff = 0; Q.writeBuffer(bSparks, 0, sparkData); } } F[SLT] = t;
+  if (!santaGone()) F[SPK] = t + 5; { const d = clamp(t - F[SLT], 0, 0.1); nBlob = 0; moveSanta(d, t); moveCaravan(d, t); moveTables(d, t); moveKids(d, t); moveWorld(d, t); Q.writeBuffer(bFx, 0, fxData); if (cPuff || !santaGone()) { cPuff = 0; Q.writeBuffer(bSparks, 0, sparkData); } } F[SLT] = t;
   if (CASC) {
     // cascade: a 92 m box around the point 36 m ahead of the camera
     shadowMat(O_SM, cx + U[O_FWD] * 36, cy + U[O_FWD + 1] * 36, cz + U[O_FWD + 2] * 36, 46, -420, 700, CASC, true);
@@ -501,13 +501,19 @@ function render() {
   for (let i = 0; i < bloomPass.length; i++) { r = e.beginRenderPass(bloomPass[i]); r.setPipeline(i === 0 ? pDown0 : i < NB ? pDown : pUp); r.setBindGroup(0, bloomBG[par][i]); r.draw(3); r.end(); }
   passPost.colorAttachments[0].view = ctx.getCurrentTexture().createView();
   r = e.beginRenderPass(passPost); r.setPipeline(pPost); r.setBindGroup(0, bgPost[par]); r.draw(3);
-  r.setBindGroup(0, bgSnow); r.setPipeline(pSnow); r.draw(6, NSNOW); if (F[SPK] > t) { r.setPipeline(pSpark); r.draw(6, SPARKS); } r.setPipeline(pComet); r.draw(6, NCOMET); r.end();
+  r.setBindGroup(0, bgSnow); if (nBlob) { r.setPipeline(pBlob); r.draw(6, nBlob); } if (fireEnd > t) { r.setPipeline(pFire); r.draw(6, FIRE_B * FIRE_N); } r.setPipeline(pSnow); r.draw(6, NSNOW); if (F[SPK] > t) { r.setPipeline(pSpark); r.draw(6, SPARKS); } r.setPipeline(pComet); r.draw(6, NCOMET); r.end();
   if (slot) { e.resolveQuerySet(qs, 0, NP * 2, qResolve, 0); e.copyBufferToBuffer(qResolve, 0, slot.b, 0, NP * 16); }
   submitList[0] = e.finish(); Q.submit(submitList);
   if (slot) { slot.busy = true; slot.b.mapAsync(GPUMapMode.READ).then(slot.done); }
   F[FRAME] = fr + 1; F[RESET] = 0;
 }
 
+// a picture to keep: the frame just drawn, in a card with the name of the city
+let wantPic = 0; function snap() {
+  if (!wantPic) return; wantPic = 0; const w = canvas.width, h = canvas.height, m = round(h * 0.045), k = document.createElement('canvas'); k.width = w + 2 * m; k.height = h + 4 * m; const g = k.getContext('2d'); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, k.width, k.height);
+  g.drawImage(canvas, m, m); g.fillStyle = '#7a0f18'; g.font = `700 ${m * 1.5}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Virginia Bay di Natale', k.width / 2, h + 2.5 * m, w);
+  k.toBlob((b) => { const a = el('a'); a.href = URL.createObjectURL(b); a.download = 'virginia-bay-natale-foto.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3e4); }, 'image/jpeg', 0.92); body.classList.add('flash'); setTimeout(() => body.classList.remove('flash'), 350); chime([19, 24], 0.06, 0.07); tell('Foto salvata!', 2);
+}
 const render0 = render; // dev.js wraps `render`
 let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, menu = true;
 let solid = !QP.has('noclip'); // key C
@@ -515,7 +521,7 @@ let mB = 0, mx0 = 0, my0 = 0, mx = 0, my = 0; // mouse: buttons held on the scen
 let tId = -1, tN = 0, tx = 0, ty = 0, tx0 = 0, ty0 = 0; // touch: steering finger id, fingers down, its position and where it went down
 // flying speed: wheel scales it ~15% a step (0.25-50 m/s, Shift x8 too); middle button resets to 12.5 m/s
 let spd = clamp(+QP.get('spd') || 1, 0.02, 4);
-addEventListener('wheel', (e) => { if (!menu) spd = clamp(spd * exp(-(e.deltaMode ? e.deltaY * 33 : e.deltaY) * 0.0014), 0.02, 4); }, { passive: true });
+addEventListener('wheel', (e) => { if (PM === WALK && !menu && !sheet) WC.d = clamp(WC.d * exp(e.deltaY * 0.001), 2.2, 11); else if (!menu) spd = clamp(spd * exp(-(e.deltaMode ? e.deltaY * 33 : e.deltaY) * 0.0014), 0.02, 4); }, { passive: true });
 addEventListener('mousedown', (e) => { if (!menu && e.button === 1) { e.preventDefault(); spd = 1; } });
 const FPS = +QP.get('fps') || 0; // optional fps cap (development)
 // dynamic resolution, decided every second (0.4 s behind the menu). Nothing runs or allocates on a machine that
@@ -540,6 +546,12 @@ function tune() {
   dynN = dynT = dynMax = dynG = dynGN = 0;
   if (to !== was) { keep('vbNatale', [LV, to < top ? to | 0 : '']); resize(); }
 }
+// called: for a few seconds the view rises towards the sleigh by itself, unless the player turns it
+function lookUp(dt) { sLook -= dt; if (sleighAt()) return 0; const X = sky3[0] - F[CX], Z = sky3[2] - F[CZ]; if (abs(angd(atan2(X, -Z), F[YAW])) > 1.1) return 0; return (clamp(atan2(sky3[1] - F[CY], hypot(X, Z)), -0.2, 0.75) - F[PIT]) * (1 - exp(-dt * 1.8)); }
+function stats(dtr) {
+  hN++; if (dtr > hMax) hMax = dtr; F[HUDT] += dtr / 1000; if (F[HUDT] <= 0.5) return;
+  let s = `${(hN / F[HUDT]).toFixed(0)} fps · worst frame ${hMax.toFixed(1)} ms · GPU ${(gpuMs[NP] * SLOW).toFixed(2)} ms · ${W}x${H}${W < DW ? ` (${(100 * W / DW).toFixed(0)}% of ${DW}x${DH})` : ''} · ${LVN[LV]}\n`; for (let i = 0; i < NP; i++) s += `${PASSES[i]} ${gpuMs[i].toFixed(2)}  `; info.textContent = s + `\n${F[CX].toFixed(0)}, ${F[CY].toFixed(0)}, ${F[CZ].toFixed(0)} · yaw ${(((F[YAW] / DEG) % 360 + 360) % 360).toFixed(0)}° pitch ${(F[PIT] / DEG).toFixed(0)}° · speed ${(12.5 * spd).toFixed(spd < 0.8 ? 2 : 1)} m/s${solid ? '' : ' · collision off (C)'}`; F[HUDT] = 0; hN = 0; hMax = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (dead || document.hidden) return;
@@ -549,10 +561,10 @@ function frame(now) {
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   if (DYN && !FPS && dtr < 1e3 && (dynT += dtr) > 0) { dynN++; if (dtr > dynMax) dynMax = dtr; if (dynT > (menu ? 400 : 1000)) tune(); }
   F[TIME] += dt; F[DT] = dt;
-  if (PM) { playFrame(dt); for (let i = 1; i < SLOW; i++) render0(); render(); return; } // a game has the camera
+  if (PM) { playFrame(dt); for (let i = 1; i < SLOW; i++) render0(); render(); snap(); if (hud) stats(dtr); return; } // a game has the camera
   // touch: the finger's offset from where it went down steers like a joystick
   if (tId >= 0) {
-    const tr = 4 / min(innerWidth, innerHeight); let jx = (tx - tx0) * tr, jy = (ty - ty0) * tr;
+    const tr = 4 / min(innerWidth, innerHeight); let jx = (tx - tx0) * tr, jy = (ty - ty0) * tr; { const l = hypot(jx, jy), q = l < 0.12 ? 0 : (l - 0.12) / l; jx *= q; jy *= q; }
     jx = jx > 1 ? 1 : jx < -1 ? -1 : jx; jy = jy > 1 ? 1 : jy < -1 ? -1 : jy;
     lkx += jx * 1.5 * dt; lky += jy * dt;
   }
@@ -565,7 +577,7 @@ function frame(now) {
   const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-  const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
+  const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; if (abs(dyw) + abs(dpt) > 2e-4 && mB + tN) sLook = 0; else if (sLook > 0) pitch += lookUp(dt); pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
   // one finger flies forward, a second flies fast
   const sp = (ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = clamp(kf + (tN > 0 || mB & 1 ? 1 : 0), 0, 1) - (kb || (mB & 2 && document.pointerLockElement) ? 1 : 0), mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
   const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
@@ -578,16 +590,13 @@ function frame(now) {
   if (solid) { collide(px, py, pz); x = F[CX]; y = F[CY]; z = F[CZ]; }
   for (let i = 1; i < SLOW; i++) render0(); // ?slow: extra frames drawn and discarded
   render();
-  if (hud) {
-    hN++; if (dtr > hMax) hMax = dtr; F[HUDT] += dtr / 1000;
-    if (F[HUDT] > 0.5) { let s = `${(hN / F[HUDT]).toFixed(0)} fps · worst frame ${hMax.toFixed(1)} ms · GPU ${(gpuMs[NP] * SLOW).toFixed(2)} ms · ${W}x${H}${W < DW ? ` (${(100 * W / DW).toFixed(0)}% of ${DW}x${DH})` : ''} · ${LVN[LV]}\n`; for (let i = 0; i < NP; i++) s += `${PASSES[i]} ${gpuMs[i].toFixed(2)}  `; info.textContent = s + `\n${x.toFixed(0)}, ${y.toFixed(0)}, ${z.toFixed(0)} · yaw ${(((yaw / DEG) % 360 + 360) % 360).toFixed(0)}° pitch ${(pitch / DEG).toFixed(0)}° · speed ${(12.5 * spd).toFixed(spd < 0.8 ? 2 : 1)} m/s${solid ? '' : ' · collision off (C)'}`; F[HUDT] = 0; hN = 0; hMax = 0; }
-  }
+  snap(); if (hud) stats(dtr);
 }
 
 // input and menu
 const key = (e, v) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (PM && v && !e.repeat && playKey(e)) return;
+  if (/^(INPUT|SELECT)$/.test(e.target.tagName) && !(v && e.code === 'Escape')) return;
+  if (v && e.code === 'Escape' && sheet) { shut(); return; } if (PM && v && !e.repeat && playKey(e)) return;
   if (PM && v && e.repeat && e.code === 'Space') e.preventDefault();
   switch (e.code) {
     case 'ArrowUp': case 'KeyW': kf = v; break; case 'ArrowDown': case 'KeyS': kb = v; break; case 'ArrowLeft': case 'KeyA': kl = v; break; case 'ArrowRight': case 'KeyD': kr = v; break;
@@ -595,7 +604,7 @@ const key = (e, v) => {
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; tsOn = hud && hasTS; info.textContent = ''; }
       else if (e.code === 'KeyC') solid = !solid;
-      else if (e.code === 'KeyB') call(); else if (e.code === 'KeyG') play(SLEIGH); else if (e.code === 'KeyR') play(KINGS_); else if (e.code === 'KeyT') play(TRIS); else if (e.code === 'KeyO') play(TOMB);
+      else if (e.code === 'KeyB') call(); else if (e.code === 'KeyG') play(SLEIGH); else if (e.code === 'KeyR') play(KINGS_); else if (e.code === 'KeyT') play(TRIS); else if (e.code === 'KeyO') play(TOMB); else if (e.code === 'KeyP') play(BALLGAME); else if (e.code === 'KeyF') flyOrWalk(); else if (e.code === 'KeyN') openMap(); else if (e.code === 'KeyL') openAlbum(); else if (e.code === 'KeyJ') openGames();
       else if (e.code === 'KeyV') { if (document.pointerLockElement) document.exitPointerLock(); else capture(); }
       else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit9') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
@@ -609,11 +618,21 @@ addEventListener('blur', release);
 const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
 // mouse, pointer free so that the buttons on the scene can be clicked: hold left to fly and slide to steer, hold right to
 // look around on the spot. V captures the pointer instead: it looks by itself, left flies forward, right backward
+// on foot: a click or a tap goes there (in the snowball match it throws); dragging turns the view; on a touch screen a finger
+// that goes down on the left is the stick that walks
+const ptr = new Map(), onFoot = (e) => {
+  let x = e.clientX, y = e.clientY; if (rot.matches) { x = e.clientY; y = innerWidth - e.clientX; } const p = ptr.get(e.pointerId);
+  if (e.type === 'pointerdown') { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x, y, x0: x, y0: y, t: performance.now(), far: 0, stick: e.pointerType !== 'mouse' && x < canvas.offsetWidth * 0.42 }); if (PM === BALLGAME && e.pointerType === 'mouse' && !e.button) tapScene(x, y); return; }
+  if (!p) return;
+  if (e.type === 'pointermove') {
+    p.far = max(p.far, hypot(x - p.x0, y - p.y0)); if (p.stick && p.far > 9) { const R = min(canvas.offsetWidth, canvas.offsetHeight) * 0.16, X = (x - p.x0) / R, Y = (y - p.y0) / R, l = max(1, hypot(X, Y)); JOY.on = true; JOY.x = X / l; JOY.y = Y / l; } else if (!p.stick && p.far > 4) { mdx += x - p.x; mdy += y - p.y; } p.x = x; p.y = y;
+  } else { ptr.delete(e.pointerId); if (p.stick) JOY.on = false; if (e.type === 'pointerup' && p.far < 10 && performance.now() - p.t < 450 && !(PM === BALLGAME && e.pointerType === 'mouse')) tapScene(x, y); }
+};
 const mouse = (e) => {
-  if (menu) return;
+  if (menu) return; if (PM === WALK || PM === BALLGAME) { onFoot(e); return; }
   if (PM) { // the games: where the pointer is, a click on the board
     if (e.pointerType === 'mouse') mB = e.buttons & 3; mx = e.clientX; my = e.clientY; if (rot.matches) { mx = e.clientY; my = innerWidth - e.clientX; }
-    if (e.type === 'pointerdown' && PM === TRIS) { if (G3.over && G3.wait > 1e8) new3(3 - G3.first); else if (mine3()) { const k = cellAt(mx, my); if (k >= 0) put3(k); } } return;
+    if (e.type === 'pointerdown' && PM === TRIS) { if (G3.over && G3.wait > 1e8) { if (performance.now() - G3.ended > 1500) new3(3 - G3.first); } else if (mine3()) { const k = cellAt(mx, my); if (k >= 0) put3(k); } } return;
   }
   if (e.pointerType !== 'mouse') return;
   const lock = document.pointerLockElement === canvas, was = mB;
@@ -625,24 +644,26 @@ const mouse = (e) => {
   mx = e.clientX; my = e.clientY; canvas.className = mB ? 'h' : '';
 };
 for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) canvas.addEventListener(n, mouse);
+addEventListener('pointermove', (e) => { if (PM === SLEIGH && e.pointerType === 'mouse' && e.target !== canvas) { mx = e.clientX; my = e.clientY; } }); // the reins also over the buttons
 // captured, some moves report no buttons, and a second button gives no pointerdown: the mouse events count them
 for (const n of ['mousedown', 'mouseup']) canvas.addEventListener(n, (e) => { if (!menu && document.pointerLockElement === canvas) mB = e.buttons & 3; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // Father Christmas: the red button or B; he answers when he passes. Speech only with a voice installed on this device
 const bell = $('x'), note = $('n'); let noteT = 0;
 const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
-function call() { if (PM) leave(); const up = sT >= 0; callSanta(); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); }
-$('xg').onclick = () => { $('xg').blur(); play(SLEIGH); }; $('xr').onclick = () => { $('xr').blur(); play(KINGS_); }; $('xt').onclick = () => { $('xt').blur(); play(TRIS); }; $('xo').onclick = () => { $('xo').blur(); play(TOMB); }; $('y0').onclick = () => { $('y0').blur(); leave(); };
+function call() { if (PM && PM !== WALK) leave(); const up = sT >= 0; callSanta(); chime([24, 26, 24, 28, 24, 26, 24, 28, 24, 26, 24, 28], 0.13, 0.05); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); }
+for (const [id, f] of [['xw', flyOrWalk], ['xm', openGames], ['xp', openMap], ['xa', openAlbum], ['y0', () => leave()], ['w1', () => hurl()], ['w2', () => { hop = 1; }], ['w3', () => { wantPic = 1; }], ['au', () => toggleMusic()]]) $(id).onclick = () => { $(id).blur(); f(); };
 function greet() {
+  finish('babbo');
   tell('Oh oh oh! Buon Natale, Virginia!', 7);
-  try { const v = !musicOff() && speechSynthesis.getVoices().find((v) => v.localService && /^it/i.test(v.lang)); if (v) { const s = new SpeechSynthesisUtterance('Oh, oh, oh! Buon Natale!'); s.voice = v; s.lang = v.lang; s.pitch = 0.5; s.rate = 0.85; speechSynthesis.speak(s); } } catch {}
+  try { const v = !musicOff() && voice(); if (v) { const s = new SpeechSynthesisUtterance('Oh, oh, oh! Buon Natale!'); s.voice = v; s.lang = v.lang; s.pitch = 0.5; s.rate = 0.85; speechSynthesis.speak(s); } } catch {}
 }
 bell.onclick = () => { bell.blur(); call(); };
 // touch: hold to fly forward, slide to steer, second finger fast. Portrait phones show the page rotated
 // (template.html), so the touch axes turn too.
 const rot = matchMedia('(orientation:portrait) and (pointer:coarse)');
 const touch = (e) => {
-  e.preventDefault(); if (menu) return; tN = e.touches.length;
+  e.preventDefault(); if (menu || PM === WALK || PM === BALLGAME) return; tN = e.touches.length;
   let f = null, first = false; for (let i = 0; i < tN; i++) if (e.touches[i].identifier === tId) f = e.touches[i];
   if (!f) { tId = -1; if (tN) { f = e.touches[0]; tId = f.identifier; first = true; } }
   if (f) {
@@ -654,22 +675,23 @@ const touch = (e) => {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
 
 // the scene keeps rendering, blurred, behind the menu
-const ui = (m) => { if (dead) return; menu = m; if (m && PM) leave(); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } };
+const ui = (m) => { if (dead) return; menu = m; if (m && sheet) shut(); if (m && PM) leave(true); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } else if (home === WALK && !PM && !document.pointerLockElement) play(WALK); };
 let told = false;
 $('d').onclick = () => {
   ui(false); $('d').textContent = 'Riprendi';
   // phones: full screen and landscape; if refused the style sheet still rotates the page
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
-  else { $('d').blur(); if (!told) { told = true; tell('Tieni premuto il mouse per volare, spostalo per girare', 7); } }
+  else $('d').blur();
+  if (!told) { told = true; tell(mob ? 'Tocca dove vuoi andare. Dito a sinistra per camminare, a destra per guardare' : 'Clicca dove vuoi andare, trascina per guardarti intorno', 8); }
 };
 $('o').onclick = () => ui(true);
 document.addEventListener('pointerlockchange', () => { mB = 0; if (!mob && !menu) { ui(false); if (document.pointerLockElement) tell('Mouse catturato: sinistro avanti, destro indietro, V o Esc per liberarlo', 5); } });
 // detail buttons: the current level is lit, the others reload with theirs
-$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.vbNatale = 2 - i; } catch {} location.href = location.href.replace(/[?&]lv=\d/, ''); }; });
+$('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.vbNatale = 2 - i; } catch {} const u = new URL(location.href); u.searchParams.delete('lv'); u.hash === '' && u.href === location.href ? location.reload() : (location.href = u.href); }; });
 
 // draw the first frames and wait for the GPU (pipelines compile on first use) before revealing
 lookAt(...POSES[6]); // Virginia Bay opens on viewpoint 7, the girotondo, so the children are the first thing seen
 await say('Faccio entrare la luce…', 1);
-render(); await Q.onSubmittedWorkDone();
+render(); await Q.onSubmittedWorkDone(); badge();
 setTimeout(() => { keep('vbNataleLoad', ''); keep('vbNataleLost', ''); }, 15e3); // the load counts as survived after 15 s
 if (!AUTO) { ui(true); requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); }); } else { body.className = 'g'; window.__ready = true; }
