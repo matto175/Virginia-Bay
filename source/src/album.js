@@ -26,7 +26,7 @@ function finish(id) {
 }
 // everything done: the whole town looks up
 function finale() {
-  if (menu) { AL.end = false; return; } $('t').style.display === 'grid' && !TB.on && shut(); travel([26, 24, 205, 0, 78, 0], () => { lookAt(26, 24, 205, 0, 78, 0); fireShow(46, 0, 0, 140, 75); tell('Hai completato l’album! Sei la stella di Virginia Bay!', 14); chime([0, 4, 7, 12, 16, 19, 24, 19, 24], 0.16, 0.13); if (sT < 0) callSanta(false); });
+  if (menu) { AL.end = false; return; } $('t').style.display === 'grid' && !TB.on && shut(); travel([0, 27, 212, 0, 74, 0], () => { lookAt(0, 27, 212, 0, 74, 0); fireShow(46, 0, 0, 140, 75); tell('Hai completato l’album! Sei la stella di Virginia Bay!', 14); chime([0, 4, 7, 12, 16, 19, 24, 19, 24], 0.16, 0.13); if (sT < 0) callSanta(false); });
 }
 function badge(pop) { const n = AL.done.length, b = $('ba'); b.textContent = `${n}/${MISSIONS.length}`; if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } $('st').textContent = `${AL.stars.length}/${STARS.length}`; }
 let starT = 0;

@@ -126,9 +126,14 @@ function poseKid(e, act, k, dt, size = e.size || 1) {
   kF[0] = e.x; kF[1] = e.y; kF[2] = e.z; kF[3] = size; kF[4] = 0; kF[5] = sin(e.yaw / 2); kF[6] = 0; kF[7] = cos(e.yaw / 2); kU[8] = (rgb(e.ph, g, 0, GAIT) | (e.act * 32 + round(clamp(e.k, 0, 1) * 31)) << 16) >>> 0;
   Q.writeBuffer(bInst, e.i * 48, kF, 0, 9); footShade(e.x, e.air ? e.fy : e.y, e.z, 0.33 * size);
 }
+// nobody stands between the camera and Virginia: whoever does takes a step aside
+function makeWay(e, dt) {
+  const dx = HERO.x - F[CX], dz = HERO.z - F[CZ], l = hypot(dx, dz); if (l < 1 || l > 9) return; const ux = dx / l, uz = dz / l, a = (e.x - F[CX]) * ux + (e.z - F[CZ]) * uz, s = (e.x - F[CX]) * -uz + (e.z - F[CZ]) * ux;
+  if (a > -0.6 && a < l - 0.5 && abs(s) < 1.25) { const q = s < 0 ? -1 : 1; stepOn(e, -uz * q, ux * q, 1.9 * dt); }
+}
 function moveKids(dt, t) {
   if (dt > 0) for (const e of KD) {
-    const d = near2(e, F[CX], F[CZ]); if (d > 170 && !e.foe) { e.away = (e.away || 0) + dt; if (e.away < 0.25) continue; moveKid(e, min(e.away, 0.3), t); e.away = 0; } else moveKid(e, dt, t);
+    const d = near2(e, F[CX], F[CZ]); if (d > 170 && !e.foe) { e.away = (e.away || 0) + dt; if (e.away < 0.25) continue; moveKid(e, min(e.away, 0.3), t); e.away = 0; } else { if (d < 9 && PM === WALK && !menu) makeWay(e, dt); moveKid(e, dt, t); }
   }
   if (HERO.seen && PM !== WALK && PM !== BALLGAME) { HERO.v = 0; HERO.air = false; poseKid(HERO, PM === TRIS && G3.over ? ACT.CHEER : 0, 1, dt, 1.04); }
   moveBalls(dt, t);
