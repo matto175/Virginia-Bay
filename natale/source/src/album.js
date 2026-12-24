@@ -11,7 +11,7 @@ const STARS = [
 const MISSIONS = [
   ['stelle', 'Trova le 12 stelle d’oro', 'Cammina o vola fino alla luce dorata', 'Ci sono 12 stelle d’oro nascoste in città!'],
   ['amici', 'Conosci 5 bambini', `${mob ? 'Tocca' : 'Clicca'} un bambino per salutarlo`, 'Hai già salutato tutti i bambini?'],
-  ['neve', 'Vinci a palle di neve', '6 colpi a segno in un minuto', 'Giochiamo a palle di neve? Aprile dal menu Giochi!'],
+  ['neve', 'Vinci a palle di neve', '10 colpi a segno in un minuto', 'Giochiamo a palle di neve? Aprile dal menu Giochi!'],
   ['slitta', 'Consegna gli 8 doni', 'Guida la slitta negli anelli d’oro', 'Sai che puoi guidare la slitta di Babbo Natale?'],
   ['tris', 'Vinci una partita a tris', 'Contro il bambino, al tavolo dei giochi', 'Al tavolo vicino alla capanna si gioca a tris!'],
   ['tombola', 'Finisci una tombola', 'Da soli o con la famiglia', 'Facciamo una tombola tutti insieme?'],
@@ -21,12 +21,12 @@ const MISSIONS = [
 const done = (id) => AL.done.includes(id), nextStar = () => { let b = null, d = 1e9; for (const s of STARS) if (!AL.stars.includes(s.i)) { const q = hypot(s.x - F[CX], s.z - F[CZ]); if (q < d) { d = q; b = s; } } return b; };
 function finish(id) {
   if (done(id)) return; AL.done.push(id); keepAlbum(); const m = MISSIONS.find((m) => m.id === id);
-  setTimeout(() => { tell(`Album: ${m.title}. Fatto!`, 5); chime([0, 4, 7, 12, 7, 12, 16], 0.11, 0.11); fireShow(4, F[CX] + 90 * sin(F[YAW]), F[CZ] - 90 * cos(F[YAW]), 75, 25); badge(true); }, PM === SLEIGH || PM === BALLGAME ? 6500 : 1800);
+  setTimeout(() => { tell(`Album: ${m.title}. Fatto!`, 5); chime([0, 4, 7, 12, 7, 12, 16], 0.11, 0.11); { const x = F[CX] + 100 * sin(F[YAW]), z = F[CZ] - 100 * cos(F[YAW]); fireShow(4, x, z, F[CY] + 42, 25); if (PM === WALK || !PM) lookTo(x, F[CY] + 48, z, 6); } badge(true); }, PM === SLEIGH || PM === BALLGAME ? 6500 : 1800);
   if (AL.done.length === MISSIONS.length && !AL.end) { AL.end = true; keepAlbum(); setTimeout(finale, 9000); }
 }
 // everything done: the whole town looks up
 function finale() {
-  if (menu) { AL.end = false; return; } $('t').style.display === 'grid' && !TB.on && shut(); travel([0, 27, 212, 0, 74, 0], () => { lookAt(0, 27, 212, 0, 74, 0); fireShow(46, 0, 0, 140, 75); tell('Hai completato l’album! Sei la stella di Virginia Bay!', 14); chime([0, 4, 7, 12, 16, 19, 24, 19, 24], 0.16, 0.13); if (sT < 0) callSanta(false); });
+  if (menu) { AL.end = false; return; } $('t').style.display === 'grid' && !TB.on && shut(); body.classList.add('fin'); const show = () => body.classList.remove('fin'); setTimeout(() => { addEventListener('pointerdown', show, { once: true }); addEventListener('keydown', show, { once: true }); }, 6000); setTimeout(show, 42000); travel([0, 27, 212, 0, 74, 0], () => { lookAt(0, 27, 212, 0, 74, 0); fireShow(46, 0, 0, 140, 75); tell('Hai completato l’album! Sei la stella di Virginia Bay!', 14); chime([0, 4, 7, 12, 16, 19, 24, 19, 24], 0.16, 0.13); if (sT < 0) callSanta(false); });
 }
 function badge(pop) { const n = AL.done.length, b = $('ba'); b.textContent = `${n}/${MISSIONS.length}`; if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } $('st').textContent = `${AL.stars.length}/${STARS.length}`; }
 let starT = 0;
@@ -35,8 +35,8 @@ function moveStars(dt, t) {
   for (const s of STARS) {
     if (!s.y) { s.y = floorAt(s.x, s.z) + 1.25; if (AL.stars.includes(s.i)) hideAt(s.at); } if (AL.stars.includes(s.i)) continue; const d = hypot(s.x - F[CX], s.z - F[CZ]); if (d > 420) continue;
     putAt(s.at, s.x, s.y + 0.12 * sin(t * 2 + s.i), s.z, 1, qYaw(t * 1.6 + s.i)); if (starT < 0 && d < 160) puff(s.x, s.y - 0.4, s.z, 1, 1.3, t);
-    if (!menu && PM !== TRAVEL && PM !== KINGS_ && hypot(s.x - x, (s.y - y) * (PM === SLEIGH ? 0.3 : 0.8), s.z - z) < r) {
-      AL.stars.push(s.i); keepAlbum(); hideAt(s.at); puff(s.x, s.y, s.z, 80, 2, t); chime([0, 7, 12, 16, 19], 0.08, 0.12); rocket(s.x, s.y + 46, s.z, 4, FIRE_C[1]); HERO.joy = 1.8; const n = AL.stars.length; tell(n === STARS.length ? 'Tutte e 12 le stelle! Che esploratrice!' : `Stella d’oro! ${n} di ${STARS.length}`, 3.5); if (n === STARS.length) finish('stelle');
+    if (!menu && PM !== TRAVEL && PM !== KINGS_ && hypot(s.x - x, (s.y - y) * 0.8, s.z - z) < r) {
+      AL.stars.push(s.i); keepAlbum(); hideAt(s.at); puff(s.x, s.y, s.z, 80, 2, t); chime([0, 7, 12, 16, 19], 0.08, 0.12); { const a = F[CX] + 90 * sin(F[YAW]), b = F[CZ] - 90 * cos(F[YAW]); rocket(a, F[CY] + 42, b, 4, FIRE_C[1]); if (PM !== SLEIGH) lookTo(a, F[CY] + 38, b, 4); } HERO.joy = 1.8; const n = AL.stars.length; tell(n === STARS.length ? 'Tutte e 12 le stelle! Che esploratrice!' : `Stella d’oro! ${n} di ${STARS.length}`, 3.5); if (n === STARS.length) finish('stelle');
     }
   }
   if (starT < 0) starT = 0.12;
@@ -49,7 +49,7 @@ const shut = () => { $('t').style.display = 'none'; $('t').textContent = ''; she
 function open_(name, title, cls = '') { const w = $('t'); w.textContent = ''; w.style.display = 'grid'; sheet = name; release(); const b = el('div', 'set ' + cls), x = el('button', 'shut', '✕'); x.setAttribute('aria-label', 'Chiudi'); x.onclick = shut; b.append(x, el('h2', '', title)); w.append(b); w.onclick = (e) => { if (e.target === w && sheet) shut(); }; return b; }
 function openGames() {
   if (sheet === 'g') return shut(); const b = open_('g', 'A cosa giochiamo?'), g = el('div', 'tiles'); b.append(g);
-  for (const [t, s, f] of [['Palle di neve', 'Un minuto contro cinque bambini', () => play(BALLGAME)], ['Guida la slitta', 'Consegna otto doni volando negli anelli', () => play(SLEIGH)], ['Tris', 'Contro un bambino, o in due', () => play(TRIS)], ['Tombola', 'Da uno a sei giocatori', () => play(TOMB)], ['Segui i Re Magi', 'Dal deserto fino alla capanna', () => play(KINGS_)], ['Fuochi d’artificio', 'Accendi il cielo sopra di te', () => { fireShow(9, F[CX] + 95 * sin(F[YAW]), F[CZ] - 95 * cos(F[YAW]), F[CY] + 45, 32); }]]) { const e = el('button'); e.append(el('b', '', t), el('span', '', s)); e.onclick = () => { shut(); f(); }; g.append(e); }
+  for (const [t, s, f] of [['Palle di neve', 'Un minuto contro cinque bambini', () => play(BALLGAME)], ['Guida la slitta', 'Consegna otto doni volando negli anelli', () => play(SLEIGH)], ['Tris', 'Contro un bambino, o in due', () => play(TRIS)], ['Tombola', 'Da uno a sei giocatori', () => play(TOMB)], ['Segui i Re Magi', 'Dal deserto fino alla capanna', () => play(KINGS_)], ['Fuochi d’artificio', 'Accendi il cielo sopra di te', () => { const x = F[CX] + 105 * sin(F[YAW]), z = F[CZ] - 105 * cos(F[YAW]); fireShow(12, x, z, F[CY] + 45, 34); lookTo(x, F[CY] + 55, z, 14); }]]) { const e = el('button'); e.append(el('b', '', t), el('span', '', s)); e.onclick = () => { shut(); f(); }; g.append(e); }
 }
 function openAlbum() {
   if (sheet === 'a') return shut(); const b = open_('a', 'L’album di Virginia'), u = el('ul', 'album'); b.append(el('p', '', AL.done.length === MISSIONS.length ? 'Album completo! Sei la stella di Virginia Bay.' : `Completa le ${MISSIONS.length} avventure: alla fine c’è una sorpresa in cielo.`), u);
@@ -68,7 +68,7 @@ function openMap() {
   const dot = (x, z, r, col) => { g.beginPath(); g.arc(X(x), Z(z), r, 0, TAU); g.fillStyle = col; g.fill(); g.strokeStyle = '#0b1733'; g.lineWidth = 2; g.stroke(); }, me = HERO.seen ? HERO : { x: F[CX], z: F[CZ] };
   for (const s of STARS) if (!AL.stars.includes(s.i)) { g.fillStyle = '#ffcf3a'; g.strokeStyle = '#7a4a00'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * PI / 5 - PI / 2, r = i % 2 ? 4.5 : 10; g[i ? 'lineTo' : 'moveTo'](X(s.x) + r * cos(a), Z(s.z) + r * sin(a)); } g.closePath(); g.fill(); g.stroke(); }
   if (abs(me.x) < 900 && abs(me.z) < 900) dot(me.x, me.z, 8, '#9a4ad0');
-  let no = 0; const at = (t, x, z, f, cls = '') => { const k = ++no, e = el('button', cls, k), l = el('button', 'place ' + cls); l.append(el('b', '', k), t); e.setAttribute('aria-label', t); e.style.left = `${X(x) / N * 100}%`; e.style.top = `${Z(z) / N * 100}%`; e.onclick = l.onclick = () => { shut(); f(); }; box.append(e); side.append(l); };
-  for (const [t, x, z, y] of PLACES) at(t, x, z, () => goPlace(x, z, y)); at('Re Magi', cLead[0], cLead[2], () => play(KINGS_), 'live'); side.append(el('p', '', 'Le stelle d’oro sono quelle da trovare. Il pallino viola sei tu.'));
+  const D_ = []; const at = (t, x, z, f, cls = '') => D_.push({ t, f, cls, x: X(x) / N * 100, y: Z(z) / N * 100 }), put_ = ({ t, x, y, f, cls }, no) => { const k = no + 1, e = el('button', cls, k), l = el('button', 'place ' + cls); l.append(el('b', '', k), t); e.setAttribute('aria-label', t); e.style.left = `${x}%`; e.style.top = `${y}%`; e.onclick = l.onclick = () => { shut(); f(); }; box.append(e); side.append(l); };
+  for (const [t, x, z, y] of PLACES) at(t, x, z, () => goPlace(x, z, y)); at('Re Magi', cLead[0], cLead[2], () => play(KINGS_), 'live'); for (let n = 0; n < 60; n++) for (const p of D_) for (const q of D_) if (p !== q) { const dx = q.x - p.x + 1e-3, dy = q.y - p.y, d = hypot(dx, dy); if (d < 8.6) { const m = (8.6 - d) / 4 / d; p.x -= dx * m; p.y -= dy * m; q.x += dx * m; q.y += dy * m; } } D_.forEach(put_); side.append(el('p', '', 'Le stelle d’oro sono quelle da trovare. Il pallino viola sei tu.'));
   const v = el('div', 'row'); side.append(el('p', '', 'Oppure guarda dall’alto:'), v); [['Tutta la città', 0], ['Il viale', 1], ['I canali', 2], ['Sotto l’albero', 3], ['I tetti', 4], ['La costa', 5]].forEach(([t, i]) => { const e = el('button', 'btn', t); e.onclick = () => { shut(); home = FREE; toggleText(); const p = POSES[i]; travel(p, () => lookAt(...p)); }; v.append(e); });
 }

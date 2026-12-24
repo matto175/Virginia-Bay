@@ -138,9 +138,9 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 #wk button:hover { background: #1c3a6e; } #wk b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #0b1733; }
 #xs i { font-style: normal; color: #ffd766; } #xs span { min-width: 4.2em; }
 #sc { position: absolute; top: .7em; left: 1em; display: none; font-size: 1.35em; color: #ffd766; text-shadow: 0 0 .4em #0b1733, 0 0 .8em #0b1733; pointer-events: none; } .g #sc { display: block; } .y #sc { display: none; }
-#i { top: 3.4em; }
+#i { top: 5em; } #xs, #wk, #sc, #au, #o { transition: opacity .6s; } .fin #xs, .fin #wk, .fin #sc, .fin #au, .fin #o { opacity: 0; pointer-events: none; } .fin .bub { display: none; }
 .bub { position: absolute; left: 0; top: 0; max-width: 17em; padding: .5em .8em; border-radius: 1em; background: #fffaf0; color: #1c2440; font-size: 1.05em; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
-.bub::after { content: ''; position: absolute; left: 50%; bottom: -.45em; width: .9em; height: .9em; margin-left: -.45em; background: inherit; transform: rotate(45deg); border-radius: .15em; z-index: -1; }
+.bub::after { content: ''; position: absolute; left: 50%; bottom: -.45em; width: .9em; height: .9em; margin-left: calc(var(--tip, 0px) - .45em); background: inherit; transform: rotate(45deg); border-radius: .15em; z-index: -1; }
 .g .bub.on { opacity: 1; }
 .set { position: relative; max-height: 94%; overflow: auto; box-sizing: border-box; } .shut { position: sticky; order: -1; justify-self: end; z-index: 4; top: 0; margin: -.6em -.6em -2.6em 0; background: #0b1733; border-radius: 50%; width: 2em; height: 2em; font-size: 1.15em; color: #e8bd5a; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .7em; }
@@ -257,6 +257,10 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 </div>
 <p id=n role=status></p>
 <pre id=i></pre>
+<script>
+// a newer edition online than the page the browser kept: fetch it and start again, once
+location.protocol==='https:'&&(async()=>{const r=await fetch('versione.txt',{cache:'no-store'}),v=(await r.text()).trim(),S=sessionStorage;if(!r.ok||!/^[0-9a-f]{12}$/.test(v)||v==='BUILD_ID'||S.vbNataleV===v||document.body.className==='g')return;S.vbNataleV=v;await fetch(location.href,{cache:'reload'});if(!document.body.classList.contains('g'))location.reload()})().catch(()=>{});
+</script>
 <script>
 /*SCRIPT*/
 </script>
