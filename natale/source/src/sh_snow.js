@@ -70,7 +70,7 @@ fn shown(p: vec4f) -> bool { return textureLoad(tD, vec2i(p.xy), 0) < p.z; }
   let l = a / life * (.85 + .3 * h.y); if (l > 1.) { return OFF; }
   let p = A.xyz + d * 17. * (1. - exp(-a * 2.1)) - vec3f(0., drop * a * a * .5, 0.); let tw = select(1., .35 + .65 * step(.5, fract(a * 9. + h.x)), l > .55);
   let flash = exp(-a * 9.); let c = mix(B.rgb, vec3f(1., .93, .8), max(flash, .35 * step(.8, h.y)));
-  return dot2(p, (.34 + far * .0014) * (1. + .6 * flash), i, vec4f(c, (1. - l * l) * tw * (.12 + .88 * ss(0., .3, a)) * (1. + .5 * flash)));
+  return dot2(p, (.34 + far * .0014) * (1. + .6 * flash), i, vec4f(c, (1. - l * l) * tw * (.03 + .97 * ss(.02, .4, a)) * (1. + .5 * flash)));
 }
 // soft shadows where feet, hooves and boots meet the ground; radius < 0: the gold ring where Virginia is walking to
 struct BO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: f32 }

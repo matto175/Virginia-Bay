@@ -42,7 +42,7 @@ function moveStars(dt, t) {
   if (starT < 0) starT = 0.12;
 }
 // everything that moves besides the sleigh, the caravan, the tables and the children
-function moveWorld(dt, t) { moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); }
+function moveWorld(dt, t) { spread(250); moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); }
 
 // ---- the sheets: games, album, map
 const shut = () => { $('t').style.display = 'none'; $('t').textContent = ''; sheet = ''; }; let sheet = '';

@@ -577,7 +577,7 @@ function frame(now) {
   const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-  const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; if (abs(dyw) + abs(dpt) > 2e-4 && mB + tN) sLook = 0; else if (sLook > 0) pitch += lookUp(dt); pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
+  const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; if (abs(dyw) + abs(dpt) > 2e-4 && mB + tN) sLook = 0; else if (sLook > 0) pitch += lookUp(dt); { const lim = mob ? 1.05 : 1.55; pitch = clamp(pitch, -lim, lim); } // a finger never ends up flying straight up
   // one finger flies forward, a second flies fast
   const sp = (ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = clamp(kf + (tN > 0 || mB & 1 ? 1 : 0), 0, 1) - (kb || (mB & 2 && document.pointerLockElement) ? 1 : 0), mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
   const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
@@ -675,7 +675,7 @@ const touch = (e) => {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
 
 // the scene keeps rendering, blurred, behind the menu
-const ui = (m) => { if (dead) return; menu = m; if (m && sheet) shut(); if (m && PM) leave(true); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } else if (home === WALK && !PM && !document.pointerLockElement) play(WALK); };
+const ui = (m) => { if (dead) return; menu = m; if (m && sheet) shut(); if (m && PM) leave(true); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } else if (PM) body.classList.add(PM === WALK ? 'w' : 'y'); else if (home === WALK && !document.pointerLockElement) play(WALK); };
 let told = false;
 $('d').onclick = () => {
   ui(false); $('d').textContent = 'Riprendi';

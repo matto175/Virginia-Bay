@@ -127,14 +127,14 @@ const clockOf = (s) => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0'
 const toggleText = () => { $('xw').lastChild.textContent = home === WALK ? 'Vola' : 'Cammina'; };
 function flyOrWalk() {
   if (home === WALK) { home = FREE; if (PM) leave(true); F[CY] += 1.5; toggleText(); tell(mob ? 'Tieni il dito giù per volare' : 'Tieni premuto il mouse per volare, spostalo per girare', 4); }
-  else { placeHero(F[CX] + 5 * sin(F[YAW]), F[CZ] - 5 * cos(F[YAW]), PI - F[YAW]); play(WALK); }
+  else { if (PM) leave(true); const x = F[CX] + 5 * sin(F[YAW]), z = F[CZ] - 5 * cos(F[YAW]), p = landAt(x, z); placeHero(p[0], p[1], PI - F[YAW]); play(WALK); tell(mob ? 'Tocca dove vuoi andare' : 'Clicca dove vuoi andare', 3); }
 }
 // stop playing; `stay`: another game or the menu follows, so do not go back to walking
 function leave(stay) {
   const m = PM; if (!m) return; PM = FREE; body.classList.remove('y', 'w'); JOY.on = false; ptr.clear(); release(); mdx = mdy = lkx = lky = l2x = l2y = 0; F[VX] = F[VY] = F[VZ] = 0; canvas.className = '';
   if (m === SLEIGH) stopDrive(); if (m === TRIS) { G3.mode = 'auto'; G3.over = 1; G3.wait = 2; } if (m === TOMB) { TB.on = false; TB.auto = 0; $('t').style.display = 'none'; $('t').textContent = ''; try { speechSynthesis.cancel(); } catch {} }
   if (m === BALLGAME) endMatch(); if (m === SLEIGH && F[CY] > 60) F[PIT] = -0.25;
-  if (!stay && home === WALK) { if (m === KINGS_ && hypot(cLead[0], cLead[2]) < 440) placeHero(cLead[0] + 3 * cLead[4] - 3 * cLead[3], cLead[2] - 3 * cLead[3] - 3 * cLead[4], atan2(cLead[3], cLead[4])); if (m === BALLGAME) HERO.v = 0; play(WALK); }
+  if (!stay && home === WALK) { if (m === KINGS_ && hypot(cLead[0], cLead[2]) < 440) placeHero(...landAt(cLead[0] + 3 * cLead[4] - 3 * cLead[3], cLead[2] - 3 * cLead[3] - 3 * cLead[4]), atan2(cLead[3], cLead[4])); if (m === BALLGAME) HERO.v = 0; play(WALK); }
 }
 // the camera glides to (x, y, z) looking at (tx, ty, tz)
 const glide = (dt, ...T) => { const e = shotT === 0 ? 1 : 1 - exp(-dt * 2.5); shotT += dt; for (let i = 0; i < 6; i++) P6[i] += (T[i] - P6[i]) * e; if (e === 1) F[RESET] = 1; aim(); };
