@@ -1,7 +1,7 @@
 // On foot with Virginia: walking, the camera that follows her, what the children say, the snowball match, travelling by map.
 const store = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v; } catch {} };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const WC = { a: PI, p: 0.2, d: 4.6, free: 0, ty: LAND + 1 }, WAYP = { P: null, i: 0, x: 0, z: 0, then: null, t: 0 }; // the camera: direction, height, distance; the way she follows
+const WC = { a: PI, p: 0.2, d: 4.6, free: 0, ty: LAND + 1, to: null, look: 0, high: 0 }, WAYP = { P: null, i: 0, x: 0, z: 0, then: null, t: 0 }; // the camera: direction, height, distance; the way she follows
 const JOY = { x: 0, y: 0, on: false }; let hop = 0;
 function placeHero(x, z, yaw = HERO.yaw) {
   let y = footAt(x, z); for (let r = 0.7; (!ok(y) || blocked(x, z, 0.3)) && r < 14; r += 0.7) for (let i = 0; i < 12; i++) { const X = x + r * cos(i * 0.52), Z = z + r * sin(i * 0.52), q = footAt(X, Z); if (ok(q) && !blocked(X, Z, 0.4)) { x = X; z = Z; y = q; r = 99; break; } }
@@ -9,10 +9,21 @@ function placeHero(x, z, yaw = HERO.yaw) {
 }
 // go to (x, z), then do something
 function walkTo(x, z, then = null) {
+  if (!then && (!ok(footAt(x, z)) || blocked(x, z, 0.26))) { // water, or something standing there: as far as one can go that way
+    const x0 = HERO.x, z0 = HERO.z, l = hypot(x - x0, z - z0); let q = l; while (q > 0.6 && !(ok(footAt(x0 + (x - x0) * q / l, z0 + (z - z0) * q / l)) && !blocked(x0 + (x - x0) * q / l, z0 + (z - z0) * q / l, 0.3))) q -= 0.4;
+    if (q <= 0.6) { tell('Lì non si arriva a piedi: prova a volare!', 2.5); return; } x = x0 + (x - x0) * q / l; z = z0 + (z - z0) * q / l;
+  }
   const near = near2(HERO, x, z), inCity = hypot(x, z) < 455 && hypot(HERO.x, HERO.z) < 455, r = inCity && near > 3 ? findWay(HERO.x, HERO.z, x, z) : null, P = r ? r.way : [[x, z]]; if (!P.length) { tell('Lì non si arriva a piedi: prova a volare!', 2.5); return; }
   if (r && !r.whole && near2({ x: P[P.length - 1][0], z: P[P.length - 1][1] }, x, z) > 6) tell('Fin là non si arriva a piedi: mi avvicino!', 2.5);
   const e = P[P.length - 1]; Object.assign(WAYP, { P, ghost: 0, slow: 0, i: 0, x: e[0], z: e[1], then, t: 0, run: near > 13 });
 }
+// how far back the camera can stand, seen from direction a at height p, with nothing in between
+function roomAt(a, p, D) {
+  const H = HERO, cp = cos(p); let d = D; for (let q = 0.8; q <= D + 0.2; q += 0.4) { const X = H.x - sin(a) * cp * q, Z = H.z - cos(a) * cp * q, Y = WC.ty + sin(p) * q; surfaceAt(X, Z, Y + 0.5); if (COL[0] - 0.5 > Y + 1.3 || blocked(X, Z, 0.05) && Y < LAND + 2) { d = max(0.9, q - 0.5); break; } }
+  while (d > 0.5 && floorAt2(H.x - sin(a) * cp * d - cos(a) * 0.35, H.z - cos(a) * cp * d + sin(a) * 0.35, WC.ty + 1) - (WC.ty + sin(p) * d) > 1) d -= 0.25; return d; // never up on a wall or a roof
+}
+// the direction nearest to the present one from which there is room, or the roomiest
+function openSide(D, want) { let best = WC.a, m = 0; for (let k = 0; k < 24; k++) { const a = WC.a + (k % 2 ? 1 : -1) * ceil(k / 2) * PI / 12, r = roomAt(a, 0.2, D); if (r >= want) return a; if (r > m) { m = r; best = a; } } return best; }
 function walkFrame(dt, t) {
   // the wish: keys, the finger's joystick, or the way being followed
   const H = HERO, fx = sin(WC.a), fz = cos(WC.a); let f = kf - kb, s = kr - kl, run = ks, dx = 0, dz = 0, sp = 0;
@@ -27,7 +38,7 @@ function walkFrame(dt, t) {
     const p = WAYP.P[WAYP.i], l = hypot(p[0] - H.x, p[1] - H.z) || 1, d = min(l, 5 * dt), y = footAt(H.x + (p[0] - H.x) / l * d, H.z + (p[1] - H.z) / l * d); H.x += (p[0] - H.x) / l * d; H.z += (p[1] - H.z) / l * d; if (ok(y)) H.fy = y; H.hx = dx; H.hz = dz; H.v = 5; H.yaw += angd(atan2(dx, dz), H.yaw) * (1 - exp(-dt * 11)); WAYP.ghost -= dt;
   } else if (H.v > 0.05 && (dx || dz)) {
     const x0 = H.x, z0 = H.z; for (let m = ceil(H.v * dt / 0.3), i = 0; i < m; i++) if (!stepOn(H, dx, dz, H.v * dt / m)) { H.v = 0; break; }
-    H.yaw += angd(atan2(H.hx, H.hz), H.yaw) * (1 - exp(-dt * 11)); if (WAYP.P) { WAYP.slow = hypot(H.x - x0, H.z - z0) < 0.4 * sp * dt ? (WAYP.slow || 0) + dt : 0; if (WAYP.slow > 0.5) { WAYP.slow = 0; if (WAYP.P.length > 1 || near2(H, WAYP.x, WAYP.z) < 3) WAYP.ghost = 0.9; else WAYP.P = null; } }
+    H.yaw += angd(atan2(H.hx, H.hz), H.yaw) * (1 - exp(-dt * 11)); if (WAYP.P) { WAYP.slow = hypot(H.x - x0, H.z - z0) < 0.4 * sp * dt ? (WAYP.slow || 0) + dt : 0; if (WAYP.slow > 0.5) { WAYP.slow = 0; if (WAYP.P.length > 1 || near2(H, WAYP.x, WAYP.z) < 3) WAYP.ghost = 0.9; else { WAYP.P = null; tell('Di qui non si passa', 2); } } }
   }
   // shut in on every side: out to the nearest open ground
   if (sp && H.v < 0.3 && !WAYP.P) { if ((H.shut = (H.shut || 0) + dt) > 0.8) { H.shut = 0; let free = 0; for (let k = 0; k < 8; k++) free += ok(goAt(H.x + 0.5 * cos(k * PI / 4), H.z + 0.5 * sin(k * PI / 4), H.y)); if (free < 2) { const p = landAt(H.x, H.z), a = WC.a; placeHero(p[0], p[1]); WC.a = a; } } } else H.shut = 0;
@@ -44,13 +55,18 @@ function walkFrame(dt, t) {
   // the camera: turned by dragging; behind her again a moment after, while she walks
   WC.a -= mdx * 0.0045; WC.p = clamp(WC.p + mdy * 0.0035, -0.42, 1.25); if (mdx || mdy) WC.free = 1.6; const mdx0 = mdx || mdy; if (mdx0) sLook = 0; mdx = mdy = 0; WC.free -= dt;
   if (BT.on) { const c = foesAt(); WC.a += angd(atan2(c[0] - H.x, c[1] - H.z), WC.a) * (1 - exp(-dt * 1.6)); }
-  else if (WC.free < 0 && sLook <= 0 && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 0.15 + 1.05 * max(0, f) / (hypot(f, s) || 1) : 1.5))); WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
+  else if (WC.free < 0 && sLook <= 0 && WC.to === null && H.v > 0.8 && !(f < 0)) { WC.a += angd(H.yaw, WC.a) * (1 - exp(-dt * (JOY.on || f || s ? 0.15 + 1.05 * max(0, f) / (hypot(f, s) || 1) : 1.5))); if (!WC.high) WC.p += (0.2 - WC.p) * (1 - exp(-dt * 0.7)); }
   if (mdx0) WC.up = 0; else if (sLook > 0) WC.up = 1; else if (WC.up) { WC.p += (0.2 - WC.p) * (1 - exp(-dt * 1.4)); if (abs(WC.p - 0.2) < 0.01) WC.up = 0; } // done looking: down again
   if (sLook > 0) { sLook -= dt; const G = gazeAt(); if (G) { const X = G[0] - H.x, Z = G[2] - H.z; if (abs(angd(atan2(X, Z), WC.a)) < 1.2) WC.p += (clamp(0.12 - atan2(G[1] - H.y, hypot(X, Z)) * 0.8, -0.42, 0.2) - WC.p) * (1 - exp(-dt * 2)); } }
-  const cp = cos(WC.p), D = BT.on ? 5.4 : WC.d; WC.ty += (H.y + 1.02 - WC.ty) * (WC.cut ? 1 : 1 - exp(-dt * 9)); let d = D;
-  for (let q = 0.8; q <= D + 0.2; q += 0.4) { const X = H.x - sin(WC.a) * cp * q, Z = H.z - cos(WC.a) * cp * q, Y = WC.ty + sin(WC.p) * q; surfaceAt(X, Z, Y + 0.5); if (COL[0] - 0.5 > Y + 1.3 || blocked(X, Z, 0.05) && Y < LAND + 2) { d = max(0.9, q - 0.5); break; } }
-  WC.now = WC.cut ? d : (WC.now || d) + (d - (WC.now || d)) * (1 - exp(-dt * (d < WC.now ? 14 : 2.5))); d = WC.now;
-  const roof = (d) => floorAt2(H.x - sin(WC.a) * cp * d - cos(WC.a) * 0.35, H.z - cos(WC.a) * cp * d + sin(WC.a) * 0.35, WC.ty + 1) - (WC.ty + sin(WC.p) * d); while (d > 0.5 && roof(d) > 1) d -= 0.25; WC.now = d; // never up on a wall or a roof behind her
+  let cp = cos(WC.p); const D = BT.on ? 5.4 : WC.d; WC.ty += (H.y + 1.02 - WC.ty) * (WC.cut ? 1 : 1 - exp(-dt * 9)); let d = roomAt(WC.a, WC.p, D);
+  // a wall or a roof close behind: look from the side that is most open, or from higher up while she walks
+  if (!BT.on) {
+    if (WC.cut && d < 3.4) { WC.a = openSide(D, 3.4); d = roomAt(WC.a, WC.p, D); }
+    else if (d < 2.6 && WC.free < 0 && sLook <= 0) { if (H.v < 0.8) { if ((WC.look -= dt) < 0) { WC.look = 0.4; WC.to = openSide(D, 3.4); } } else WC.to = null; WC.high = 1; }
+    if (WC.to !== null && (mdx0 || H.v > 0.8 || abs(angd(WC.to, WC.a)) < 0.03)) WC.to = null; if (WC.to !== null) WC.a += angd(WC.to, WC.a) * (1 - exp(-dt * 3));
+    if (WC.high) { const open = roomAt(WC.a, 0.2, D) > 3; if (mdx0 || sLook > 0) WC.high = 0; else { WC.p += ((open ? 0.2 : 0.8) - WC.p) * (1 - exp(-dt * 2.5)); if (open && abs(WC.p - 0.2) < 0.02) WC.high = 0; } }
+  }
+  cp = cos(WC.p); WC.now = WC.cut ? d : (WC.now || d) + (d - (WC.now || d)) * (1 - exp(-dt * (d < WC.now ? 14 : 2.5))); d = WC.now;
   const off = 0.35, x = H.x - sin(WC.a) * cp * d - cos(WC.a) * off, z = H.z - cos(WC.a) * cp * d + sin(WC.a) * off, y0 = WC.ty + 0.35 + sin(WC.p) * d, y = clamp(floorAt2(x, z, WC.ty + 1) + 0.35, y0, y0 + 1.3);
   P6[0] = x; P6[1] = y; P6[2] = z; P6[3] = H.x - cos(WC.a) * off + sin(WC.a) * 1.2; P6[4] = WC.ty + 0.25 - sin(WC.p) * 0.9 + max(0, -WC.p - 0.05) * 5; P6[5] = H.z + sin(WC.a) * off + cos(WC.a) * 1.2; aim(); if (WC.cut) { WC.cut = 0; F[RESET] = 1; }
 }
