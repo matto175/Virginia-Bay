@@ -79,6 +79,8 @@ fn lampLight(p: vec3f, n: vec3f) -> vec3f {
   // the caravan's torches (spread along it) and the comet
   if (view.cdir.w > 0. && distance(p, view.cara.xyz) < 90.) { for (var i = 0; i < 4; i++) { let k = (f32(i) - 1.5) / 1.5 * view.cara.w; o += vec3f(1., .55, .22) * (.88 + .12 * sin(view.cam.w * 9. + f32(i) * 2.4)) * glowAt(p, n, view.cara.xyz + vec3f(view.cdir2.x * k, 2.6, view.cdir2.y * k), 13. * view.cdir.w, 24.); } }
   for (var i = 0; i < 2; i++) { let s = view.spot[i]; if (s.w > 0. && distance(p, s.xyz) < 16.) { o += vec3f(1., .74, .46) * glowAt(p, n, s.xyz, 6.5 * s.w, 16.); } }
+  // the bridge to Tancredi's world: its lanterns' warmth, the gate's blue light
+  if (abs(p.x) < 45. && abs(p.z - 645.) < 60.) { for (var i = 0; i < 4; i++) { o += LAMPC * glowAt(p, n, vec3f(select(-5.4, 5.4, p.x > 0.), 15.4, 626.6 + 9.2 * f32(i)), 11., 22.); } o += vec3f(.45, .66, 1.) * glowAt(p, n, vec3f(0., 14.6, 668. + sign(p.z - 668.) * 1.5), 60., 45.); }
   if (view.comet.w > 0.) { o += vec3f(1., .9, .68) * glowAt(p, n, view.comet.xyz, 190. * view.comet.w, 150.); }
   return o;
 }

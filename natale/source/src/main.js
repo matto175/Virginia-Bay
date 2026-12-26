@@ -560,7 +560,7 @@ function frame(now) {
   F[LAST] = now;
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   if (DYN && !FPS && dtr < 1e3 && (dynT += dtr) > 0) { dynN++; if (dtr > dynMax) dynMax = dtr; if (dynT > (menu ? 400 : 1000)) tune(); }
-  F[TIME] += dt; F[DT] = dt;
+  F[TIME] += dt; F[DT] = dt; ponteFrame(F[TIME]);
   if (PM) { playFrame(dt); for (let i = 1; i < SLOW; i++) render0(); render(); snap(); if (hud) stats(dtr); return; } // a game has the camera
   // touch: the finger's offset from where it went down steers like a joystick
   if (tId >= 0) {
@@ -685,6 +685,7 @@ $('d').onclick = () => {
   if (!told) { told = true; tell(mob ? 'Tocca dove vuoi andare. Dito a sinistra per camminare, a destra per guardare' : 'Clicca dove vuoi andare, trascina per guardarti intorno', 8); }
 };
 $('o').onclick = () => ui(true);
+$('po').onclick = () => { $('d').click(); goPlace(0, 630, 0); };
 document.addEventListener('pointerlockchange', () => { mB = 0; if (!mob && !menu) { ui(false); if (document.pointerLockElement) tell('Mouse catturato: sinistro avanti, destro indietro, V o Esc per liberarlo', 5); } });
 // detail buttons: the current level is lit, the others reload with theirs
 $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.className = 'on'; else b.onclick = () => { try { localStorage.vbNatale = 2 - i; } catch {} const u = new URL(location.href); u.searchParams.delete('lv'); u.hash === '' && u.href === location.href ? location.reload() : (location.href = u.href); }; });
@@ -695,3 +696,4 @@ await say('Faccio entrare la luce…', 1);
 render(); await Q.onSubmittedWorkDone(); badge();
 setTimeout(() => { keep('vbNataleLoad', ''); keep('vbNataleLost', ''); }, 15e3); // the load counts as survived after 15 s
 if (!AUTO) { ui(true); requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); }); } else { body.className = 'g'; window.__ready = true; }
+ponteFine(); // someone coming over the bridge starts on it, without the menu
