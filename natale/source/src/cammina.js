@@ -68,7 +68,7 @@ function walkFrame(dt, t) {
   }
   cp = cos(WC.p); WC.now = WC.cut ? d : (WC.now || d) + (d - (WC.now || d)) * (1 - exp(-dt * (d < WC.now ? 14 : 2.5))); d = WC.now;
   const off = 0.35, x = H.x - sin(WC.a) * cp * d - cos(WC.a) * off, z = H.z - cos(WC.a) * cp * d + sin(WC.a) * off, y0 = WC.ty + 0.35 + sin(WC.p) * d, y = clamp(floorAt2(x, z, WC.ty + 1) + 0.35, y0, y0 + 1.3);
-  P6[0] = x; P6[1] = y; P6[2] = z; P6[3] = H.x - cos(WC.a) * off + sin(WC.a) * 1.2; P6[4] = WC.ty + 0.25 - sin(WC.p) * 0.9 + max(0, -WC.p - 0.05) * 5; P6[5] = H.z + sin(WC.a) * off + cos(WC.a) * 1.2; aim(); if (WC.cut) { WC.cut = 0; F[RESET] = 1; }
+  P6[0] = x; P6[1] = y; P6[2] = z; P6[3] = H.x - cos(WC.a) * off + sin(WC.a) * 1.2; P6[4] = WC.ty + 0.25 - 1.15 * TK.view - sin(WC.p) * 0.9 + max(0, -WC.p - 0.05) * 5; P6[5] = H.z + sin(WC.a) * off + cos(WC.a) * 1.2; aim(); if (WC.cut) { WC.cut = 0; F[RESET] = 1; }
 }
 // the ray through a point of the page: its direction
 const rayAt = (px, py) => { const U = UB[V_MAIN], u = (px / canvas.offsetWidth * 2 - 1) * U[O_RIGHT + 3], v = (1 - py / canvas.offsetHeight * 2) * TANH; return vnorm([0, 1, 2].map((i) => U[O_FWD + i] + U[O_RIGHT + i] * u + U[O_UP + i] * v)); };
@@ -81,7 +81,8 @@ function pick(px, py) {
 function tapScene(px, py) {
   const { kid, g, d, o } = pick(px, py);
   if (BT.on) { const T = kid || g && KD.filter((e) => e.foe && near2(e, g[0], g[2]) < 1.8)[0]; hurl(T ? null : g || [o[0] + d[0] * 30, o[1] + d[1] * 30, o[2] + d[2] * 30], T); return; }
-  if (kid) { walkTo(kid.x, kid.z, () => { if (near2(HERO, kid.x, kid.z) > 2.4) { walkTo(kid.x, kid.z, () => meet(kid)); return; } meet(kid); }); return; }
+  if (kid) { walkTo(kid.x, kid.z, () => { const c = parlaChi('b' + kid.n, 'bimbo', kid.x, kid.z, 0, kid); if (near2(HERO, kid.x, kid.z) > 2.4) { walkTo(kid.x, kid.z, () => parlaApri(c)); return; } parlaApri(c); }); return; }
+  { const c = parlaTocco(d, o, g); if (c) { parlaVai(c); return; } } // someone else to talk to (parla.js)
   if (g) { for (const [i, T] of TABLES.entries()) if (hypot(g[0] - T.x, g[2] - T.z) < 2) { walkTo(T.x + 2.2 * sin(T.yaw), T.z + 2.2 * cos(T.yaw), () => play(i ? TOMB : TRIS)); return; } walkTo(g[0], g[2]); }
 }
 // throw a snowball at a place, or at a child, a little ahead of where it is going

@@ -61,7 +61,7 @@ const C_THERE = CARAVAN.find((m) => m.king === 1).end + 3 * C_V, chapterOf = () 
 function skipChapter(t) { const c = chapterOf(); cS = [C_SNOW + 30, C_AVE + 25, C_THERE + 1, 60][c]; if (c === 3) for (const m of CARAVAN) m.yaw = null; return (c + 1) % 4; }
 function moveCaravan(dt, t) {
   if (!cI) { cI = new Float32Array(Wd.inst.slice(CARA.at * 48, (CARA.at + CARAVAN.length) * 48)); cU = new Uint32Array(cI.buffer); }
-  const s0 = cS; cS += dt * C_V;
+  const s0 = cS, wait = TK.on && TK.who.m; if (!wait) cS += dt * C_V; // the caravan stops while Virginia talks with one of them (parla.js)
   if (cS > C_END + C_STAY * C_V) { // off again: golden dust, then the desert
     for (const m of CARAVAN) { const o = m.i * 12; if (cI[o + 1] > -100 && m.i % 2) puff(cI[o], cI[o + 1], cI[o + 2], 10, 1.4, t); m.yaw = null; }
     cS = 0;
@@ -75,6 +75,7 @@ function moveCaravan(dt, t) {
       const a = m.P[i - 1], b = m.P[i], l = m.L[i] - m.L[i - 1] || 1e-3, f = clamp((e - m.L[i - 1]) / l, 0, 1); x = mix(a[0], b[0], f); z = mix(a[1], b[1], f); dx = b[0] - a[0]; dz = b[1] - a[1];
       if (e >= m.far) { walk = 0; dx = m.look[0] - x; dz = m.look[1] - z; }
     }
+    if (wait) { walk = 0; if (m === wait && m.kind === 1) { dx = HERO.x - x; dz = HERO.z - z; } }
     if (m.to !== undefined && since > m.to || m.from !== undefined && since < m.from) hidden = true;
     const want = atan2(dx, dz); if (m.yaw === null || dt === 0) { m.yaw = want; m.go = walk; } else { m.yaw += angd(want, m.yaw) * (1 - exp(-dt * (walk ? 3.2 : 2))); m.go += (walk - m.go) * (1 - exp(-dt * 5)); }
     if (hidden) { cI[o + 1] = -900; cI[o + 3] = 1e-3; continue; }

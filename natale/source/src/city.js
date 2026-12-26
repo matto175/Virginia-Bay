@@ -118,7 +118,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   for (let k = 0; k < 6; k++) for (let g = 0; g < 4; g++) {
     const [m, n, r, zn] = GAMES[g], s = SPOKES[k], x = r * cos(s), z = r * sin(s);
     if (zoneOf(x, z) !== zn || edgeDist(x, z) < (m === 1 ? 6 : 4)) continue;
-    put(tKids[g][(k + m) % 3], x, LAND, z, 1, qYaw(m === 3 ? -s : k * 1.7 + m), rgb(1, 1, 1, (k * 4 + g + 1) / 25)); nKids += n; slim.push(x, z, [1.6, 3.7, 2.7, 2.7][m]);
+    put(tKids[g][(k + m) % 3], x, LAND, z, 1, qYaw(m === 3 ? -s : k * 1.7 + m), rgb(1, 1, 1, (k * 4 + g + 1) / 25)); nKids += n; slim.push(x, z, [1.6, 3.7, 2.7, 2.7][m]); CHI.push({ k: 'gioco' + m, x, z, r: [1.2, 3.2, 2.2, 1.6][m] }); // CHI: who can be talked to (parla.js)
     if (AUTO) console.log(`bambini gioco ${m} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
   }
   // animals: species, how many, zone, angle off the avenue (degrees), clearing radius
@@ -130,7 +130,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     for (let tr = 0; tr < 24; tr++) {
       const t = SPOKES[k] + (da + (tr % 2 ? 1 : -1) * floor(tr / 2) * 2.5) * DEG, ro = zn === 4 ? RB.mid(t) : RB.cho(t), ri = zn === 4 ? RB.chi(t) : RB.gar(t), r = (ro + ri) / 2, x = r * cos(t), z = r * sin(t);
       if (zoneOf(x, z) !== zn || edgeDist(x, z) < cr + 1 || spokeLat(x, z) < cr + 9 || !free(x, z, cr)) continue;
-      put(tAni[h][k % 2], x, LAND, z, 1, qYaw(k * 2.3), rgb(1, 1, 1, (k * 3 + h + 1) / 19)); occ.push([x, z, cr]); nAni += n;
+      put(tAni[h][k % 2], x, LAND, z, 1, qYaw(k * 2.3), rgb(1, 1, 1, (k * 3 + h + 1) / 19)); occ.push([x, z, cr]); nAni += n; CHI.push({ k: ['cavalli', 'volpi', 'capibara'][sp], x, z, r: ANI[sp].R });
       if (AUTO) console.log(`animali specie ${sp} spoke ${k} at ${x.toFixed(1)},${z.toFixed(1)}`);
       break;
     }
@@ -144,6 +144,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   const stay = (k, x, z, tx, tz, s = 1, kind = 1) => put(of(k), x, LAND + 0.03, CRIB.z + z, s, qYaw(atan2(tx - x, tz - z)), rgb(h2(x * 9, z * 7), 0, 0, kind / 255));
   stay('mary', -0.98, 0.12, 0, 0.35); stay('joseph', 1.02, -0.12, 0, 0.5); stay('ox', -2.15, -0.75, 1.4, 1.4, 1, 0); stay('foal', 2.2, -0.85, -0.6, 1, 0.92, 6);
   stay('shepherd0', -3.1, 1.3, 0, 0.5, 0.97); stay('sheep', -2.35, 1.75, 0, 0.4, 0.9, 7); stay('sheepB', 3.0, 1.35, 0.4, 0.4, 0.7, 7); stay('sheep', -3.9, 2.3, -1, 1.2, 0.8, 7);
+  for (const [k, x, z] of [['mary', -0.98, 0.12], ['joseph', 1.02, -0.12], ['shepherd', -3.1, 1.3], ['sheep', 3, 1.35]]) CHI.push({ k, x, z: CRIB.z + z, r: 0 });
   CARAVAN.forEach((m, i) => { const n = put(of(m.k), 0, -900, 0, 1, Q0, 0); if (!i) CARA.at = n; });
   const tLamp = type([meshLamp(0), meshLamp(1)], K.SOLID, 70, 1e9, 900), tSwag = type([meshSwag()], K.SOLID, 1e9, 1e9, 420, 0, NO_SHADOW), tSnowman = [0, 1, 2].map((v) => type([meshSnowman(v)], K.SOLID, 1e9, 1e9, 420));
   for (let k = 0; k < 6; k++) {
@@ -156,7 +157,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
     [[176, 1], [204, -1], [266, -1], [347, 1], [361, -1]].forEach(([r, sd], i) => {
       const lat = sd * 9.9, x = r * c - lat * s, z = r * s + lat * c; if (zoneOf(x, z) & 1 || edgeDist(x, z) < 2 || !free(x, z, 0.8)) return;
       if (AUTO) console.log(`snowman ${x.toFixed(1)},${z.toFixed(1)}`);
-      put(tSnowman[(i + k) % 3], x, LAND, z, rrC(0.85, 1.15), qYaw(atan2(lat * s, -lat * c) + rrC(-0.4, 0.4))); occ.push([x, z, 1]);
+      put(tSnowman[(i + k) % 3], x, LAND, z, rrC(0.85, 1.15), qYaw(atan2(lat * s, -lat * c) + rrC(-0.4, 0.4))); occ.push([x, z, 1]); CHI.push({ k: 'neve', x, z, r: 0.4 });
     });
   }
   // Father Christmas waits out of sight until he is called (santa.js)
@@ -177,7 +178,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
       put(tFire, cx, gH(cx, cz), cz, 1, Q0, 0);
       for (let j = 0; j < 4; j++) { const a = atan2(dx * sd, -dz * sd) + (j - 1.5) * 0.75 + PI, x = cx + 8.5 * sin(a), z = cz + 8.5 * cos(a); put(tTent[(j + i) % 3], x, gH(x, z) - 0.12, z, 1, qYaw(a + PI), 0); }
       for (let j = 0; j < 9; j++) { const a = rrC(0, TAU), r = rrC(12.5, 19), x = cx + r * sin(a), z = cz + r * cos(a); if (wayDist(x, z) > 7) palm(x, z, 1.1); }
-      const by = (k, a, r, kind) => { const x = cx + r * sin(a), z = cz + r * cos(a); put(of(k), x, gH(x, z), z, 1, qYaw(a + PI), rgb(h2(x, z), 0, 0, kind / 255)); }; by('shepherd0', 1, 2.6, 1); by('woman0', 2.4, 2.7, 1); by('shepherd2', 4.3, 2.6, 1); by('pack1', 5.3, 6, 2); by('donkey', 0.2, 5.6, 6);
+      const by = (k, a, r, kind) => { const x = cx + r * sin(a), z = cz + r * cos(a); put(of(k), x, gH(x, z), z, 1, qYaw(a + PI), rgb(h2(x, z), 0, 0, kind / 255)); CHI.push({ k: k.replace(/\d$/, ''), x, z, r: kind === 2 ? 1 : 0 }); }; by('shepherd0', 1, 2.6, 1); by('woman0', 2.4, 2.7, 1); by('shepherd2', 4.3, 2.6, 1); by('pack1', 5.3, 6, 2); by('donkey', 0.2, 5.6, 6);
     }
   }
   // the game tables by the avenue: noughts and crosses, and the tombola (giochi.js)

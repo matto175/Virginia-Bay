@@ -113,6 +113,7 @@ function decide(e, t) {
 function moveKid(e, dt, t) {
   let tx = null, tz = 0, sp = 0, act = 0, k = 0; e.t -= dt; const d = near2(e, e.tx, e.tz), to = (x, z, v, stop = 1) => { if (near2(e, x, z) > stop) { tx = x; tz = z; sp = v; return false; } return true; };
   if (BT.on && e.foe) { [tx, tz, sp, act, k] = foeMind(e, dt, t); if (tx === null && !act) turnTo(e, HERO.x, HERO.z, dt); }
+  else if (TK.on && TK.who.kid === e) { e.t = max(e.t, 1.5); turnTo(e, HERO.x, HERO.z, dt); if (TK.actT > 0) { act = TK.act; k = min(1, TK.actT * 3); } } // talking with Virginia (parla.js)
   else switch (e.doing) {
     case 'stroll': if (to(e.tx, e.tz, e.run ? 4.6 : 1.7)) start_(e, 'idle', 1.5); break;
     case 'gift': { const g = gifts[e.g]; if (g[6] < 2) { start_(e, 'idle', 1); break; } if (to(g[3], g[4], 5.2, g[6] === 3 ? 0.9 : 1.6 + (e.n % 4) * 0.5)) { turnTo(e, g[3], g[4], dt); act = ACT.CHEER; k = 1; if (g[6] === 3) { g[6] = 0; hideAt(SANTA.gift + e.g); puff(g[0], g[1] + 0.4, g[2], 34, 1.2, t); start_(e, 'joy', 3.5); if (near2(e, F[CX], F[CZ]) < 40) bubble(e, ['Un regalo! Evviva!', 'Per me? Grazie!', 'Che bello!'][e.n % 3], 3); } } break; }
@@ -151,7 +152,7 @@ function makeWay(e, dt) {
 }
 function moveKids(dt, t) {
   if (dt > 0) for (const e of KD) {
-    const d = near2(e, F[CX], F[CZ]); if (d > 170 && !e.foe) { e.away = (e.away || 0) + dt; if (e.away < 0.25) continue; moveKid(e, min(e.away, 0.3), t); e.away = 0; } else { if (d < 9 && PM === WALK && !menu) makeWay(e, dt); moveKid(e, dt, t); }
+    const d = near2(e, F[CX], F[CZ]); if (d > 170 && !e.foe) { e.away = (e.away || 0) + dt; if (e.away < 0.25) continue; moveKid(e, min(e.away, 0.3), t); e.away = 0; } else { if (d < 9 && PM === WALK && !menu && !(TK.on && TK.who.kid === e)) makeWay(e, dt); moveKid(e, dt, t); }
   }
   if (HERO.seen && PM !== WALK && PM !== BALLGAME) { HERO.v = 0; HERO.air = false; poseKid(HERO, PM === TRIS && G3.over ? ACT.CHEER : 0, 1, dt, 1.04); }
   moveBalls(dt, t);
