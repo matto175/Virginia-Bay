@@ -675,7 +675,7 @@ const touch = (e) => {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) canvas.addEventListener(n, touch, { passive: false });
 
 // the scene keeps rendering, blurred, behind the menu
-const ui = (m) => { if (dead) return; menu = m; if (m && sheet) shut(); if (m && PM) leave(true); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } else if (PM) body.classList.add(PM === WALK ? 'w' : 'y'); else if (home === WALK && !document.pointerLockElement) play(WALK); };
+const ui = (m) => { if (dead) return; if (m) salva(); menu = m; if (m && sheet) shut(); if (m && PM) leave(true); body.className = m ? 'm' : document.pointerLockElement ? 'g p' : 'g'; if (m) { release(); canvas.className = ''; if (document.pointerLockElement) document.exitPointerLock(); } else if (PM) body.classList.add(PM === WALK ? 'w' : 'y'); else if (home === WALK && !document.pointerLockElement) play(WALK); };
 let told = false;
 $('d').onclick = () => {
   ui(false); $('d').textContent = 'Riprendi';
@@ -693,7 +693,7 @@ $('q').querySelectorAll('button').forEach((b, i) => { if (i === 2 - LV) b.classN
 // draw the first frames and wait for the GPU (pipelines compile on first use) before revealing
 lookAt(...POSES[6]); // Virginia Bay opens on viewpoint 7, the girotondo, so the children are the first thing seen
 await say('Faccio entrare la luce…', 1);
-render(); await Q.onSubmittedWorkDone(); badge();
+render(); await Q.onSubmittedWorkDone(); badge(); salvaInizio();
 setTimeout(() => { keep('vbNataleLoad', ''); keep('vbNataleLost', ''); }, 15e3); // the load counts as survived after 15 s
 if (!AUTO) { ui(true); requestAnimationFrame((t) => { F[LAST] = t; requestAnimationFrame(frame); }); } else { body.className = 'g'; window.__ready = true; }
 ponteFine(); // someone coming over the bridge starts on it, without the menu

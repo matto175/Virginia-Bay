@@ -66,6 +66,7 @@ button, a { padding: 0; border: 0; background: none; font: inherit; letter-spaci
 #d::before { inset: .22em; z-index: 0; background: none; box-shadow: inset 0 0 0 1px #0b173359; }
 #d:hover, #f a:hover { filter: brightness(1.12); }
 #d:active { filter: brightness(.95); }
+#sv { font-size: .95em; text-align: center; color: #fff0c4; } #sv:empty { display: none; }
 #d:focus-visible { outline-color: #0b1733; outline-offset: -.35em; }
 /* detail level: three segments, the current one lit, the others reload the page with theirs */
 #q { display: flex; align-items: center; gap: .3em; padding: .35em; font-size: 1.05em; letter-spacing: .12em; }
@@ -187,6 +188,8 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 }
 .g #n.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* a phone on its side: a smaller title, so that the menu fits */
+@media (pointer: coarse) and (max-height: 430px), (pointer: coarse) and (orientation: portrait) and (max-width: 430px) { h1 { font-size: 2.4em; } #p { margin: .3em 0 .6em; } #g { gap: .4em; } #d { padding: .4em; } }
 </style>
 </head>
 <body class=l>
@@ -198,6 +201,8 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
     <p id=s>Costruisco la città…</p>
     <div id=g>
       <button id=d>Entra</button>
+      <p id=sv></p>
+      <button id=sn class=btn style=display:none>Riparti dalla capanna</button>
       <button id=po class=btn>Vai al ponte per il Castello di Tancredi</button>
       <p id=q><span>Dettaglio</span><button>Basso</button><button>Medio</button><button>Alto</button></p>
     </div>

@@ -7,3 +7,8 @@ Si apre qui: https://matto175.github.io/Virginia-Bay/natale/
 
 `index.html` si ricostruisce da `source/` con `npm install` e `node build.mjs`. Come Virginia Bay, è una versione modificata
 di [Atlantis](https://github.com/Noniv/atlantis) di Maksymilian Dendura, con licenza MIT (vedi [LICENSE](../LICENSE)).
+
+## Partita salvata
+
+Il gioco si salva da solo su quel dispositivo e in quel browser (`source/src/salva.js`): "Continua" riprende da dove si era
+rimasti, "Riparti dalla capanna" torna all'inizio senza perdere stelle, album e record.
