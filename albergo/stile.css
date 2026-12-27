@@ -142,3 +142,8 @@ tr.ora td { background: #ffe9a3; font-weight: 900; }
 }
 @media (max-height: 620px) and (min-width: 821px) { #pannello { width: min(560px, 60%); } }
 @media (prefers-reduced-motion: reduce) { .g, #avviso { transition: none; } }
+/* schermi molto grandi: menu, pulsanti e schede più grandi */
+@media (min-width: 2300px) and (min-height: 1150px) {
+  #menu, #barra, #avviso, #animale, #pannello, #visita, dialog { zoom: 1.6; }
+  #pannello { max-height: 36vh; } .mappa { width: min(100%, calc((62dvh - 210px) * 1.137)); } #attesa { left: 768px; font-size: 34px; }
+}
