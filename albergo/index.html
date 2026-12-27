@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Albergo, il mondo degli alberghi</title>
+<meta name="claude:search" content="Gioco da tavolo in 3D da giocare in famiglia sullo stesso schermo, da 2 a 4 giocatori anche contro il computer. Si gira in auto su un'isola con otto mondi, scelta tra due tabelloni, si comprano terreni, si costruiscono alberghi, si mettono ingressi e si fanno pagare le notti agli ospiti. Colori vivaci, edifici in miniatura, giorno e notte. Simile ai giochi di compravendita di alberghi.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="stile.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body class="in-menu">
+<canvas id="scena" aria-label="Il tabellone in 3D"></canvas>
+
+<header id="barra" hidden>
+  <div id="giocatori"></div>
+  <nav aria-label="Comandi">
+    <button id="b-vista" title="Vedi tutta l'isola">Isola</button>
+    <button id="b-mappa" title="Scegli un luogo e vacci subito">Mappa</button>
+    <button id="b-visita" title="Cammina sull'isola ed entra negli alberghi">A piedi</button>
+    <button id="b-auto" aria-pressed="false" title="Guarda dall'altezza della macchina">In auto</button>
+    <button id="b-atti" title="Prezzi e padroni degli alberghi">Alberghi</button>
+    <button id="b-regole">Regole</button>
+    <button id="b-veloce" aria-pressed="false" title="Animazioni più veloci">Veloce</button>
+    <button id="b-grafica" aria-pressed="true" title="Grafica alta: ombre, bagliori e più erba. Spegnila se il gioco va a scatti">Grafica</button>
+    <button id="b-suono" aria-pressed="true">Suoni</button>
+    <button id="b-esci">Menu</button>
+  </nav>
+</header>
+
+<div id="avviso" role="status" aria-live="polite"></div>
+<aside id="animale" hidden aria-live="polite"><div><b></b><p></p><small></small></div><button aria-label="Chiudi la scheda">Chiudi</button></aside>
+<section id="visita" hidden aria-label="Visita a piedi"><div aria-live="polite"><h2></h2><p></p></div><div class="azioni"><button id="v-porta" class="grande" hidden></button><button id="v-piedi" hidden>Scendi a piedi</button><button id="v-mappa">Mappa</button><button id="v-notte" aria-pressed="false">Notte</button><button id="v-fine">Torna</button></div></section>
+<section id="pannello" hidden aria-live="polite"></section>
+
+<main id="menu">
+  <h1 id="titolo">Albergo</h1>
+  <form id="iscrizione">
+    <fieldset id="tavole-scelta"><legend>Scegli il tabellone</legend><div id="tavole"></div></fieldset>
+    <div id="posti"></div>
+    <fieldset id="durata"><legend>Quanto dura</legend>
+      <label><input type="radio" name="durata" id="d-breve" value="12"><span>Breve, 12 giri</span></label>
+      <label><input type="radio" name="durata" id="d-intera" value="0" checked><span>Intera, fino all'ultimo</span></label>
+    </fieldset>
+    <div class="fila"><button class="grande" id="b-gioca">Gioca</button><button type="button" id="b-continua" hidden>Continua la partita</button><button type="button" id="b-esplora">Visita l'isola</button><button type="button" id="b-regole2">Come si gioca</button></div>
+  </form>
+</main>
+
+<dialog id="foglio"><div id="foglio-dentro"></div><button id="foglio-chiudi" class="grande">Chiudi</button></dialog>
+<p id="attesa">Sto montando l'isola…</p>
+
+<script type="module" src="js/gioco.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+// Prove delle regole e partite simulate: node prove/regole.mjs
+import assert from 'node:assert/strict';
+import { MONDI, TABELLONI, scegliTabellone, CASELLE, casellePerMondo, FACCE } from '../js/dati.js';
+import { Partita, nuovoStato, sceltaComputer } from '../js/motore.js';
+const nomi = (n) => Array.from({ length: n }, (_, i) => ({ nome: 'G' + i, colore: i, cpu: true }));
+const dadi = (lista) => () => { assert(lista.length, 'dadi finiti'); return lista.shift(); };
+const D = (n) => (n - 0.5) / 6, F = (f) => (FACCE.indexOf(f) + 0.5) / 6;
+const banco = (n, tiri, scelte = {}) => {
+  const ev = [], st = nuovoStato(nomi(n));
+  const p = new Partita(st, { scegli: async (q, d) => { const f = scelte[d.tipo]; return typeof f === 'function' ? f(q, d) : f; }, evento: async (t, d) => ev.push([t, d]) }, dadi(tiri));
+  return { p, st, ev, G: st.giocatori };
+};
+let ok = 0; const prova = async (nome, f) => { await f(); ok++; console.log('ok', nome); };
+for (const id in MONDI) assert.equal(MONDI[id].notte.length, MONDI[id].edifici.length + 1, id);
+for (const id in MONDI) assert(casellePerMondo(id).some((c) => CASELLE[c].tipo === 'V'), id + ' senza vendita');
+
+await prova('compra un terreno e paga la banca', async () => { const { p, st, G } = banco(2, [D(3)], { compra: 'maldive' }); await p.turno(0); assert.equal(st.mondi.maldive.di, 0); assert.equal(G[0].soldi, 14500); });
+await prova('esproprio a metà prezzo, al proprietario', async () => { const { p, st, G } = banco(2, [D(3)], { compra: 'maldive' }); st.mondi.maldive.di = 1; await p.turno(0); assert.equal(st.mondi.maldive.di, 0); assert.equal(G[0].soldi, 15250); assert.equal(G[1].soldi, 16750); });
+await prova('niente esproprio se ci sono edifici', async () => { const { p, st } = banco(2, [D(3)], { compra: (q, d) => { assert.deepEqual(d.mondi.map((m) => m.id), ['cina']); return null; } }); Object.assign(st.mondi.maldive, { di: 1, edifici: 1 }); await p.turno(0); assert.equal(st.mondi.maldive.di, 1); });
+for (const [f, soldi, ed] of [['verde', 16000 - 3400, 2], ['rosso', 16000, 0], ['regalo', 16000, 2], ['doppio', 16000 - 6800, 2]])
+  await prova('permesso ' + f, async () => { const { p, st, G } = banco(2, [D(2), F(f)], { permesso: { id: 'maldive', n: 2 } }); st.mondi.maldive.di = 0; await p.turno(0); assert.equal(st.mondi.maldive.edifici, ed); assert.equal(G[0].soldi, soldi); });
+await prova('casella occupata: si va alla successiva', async () => { const { p, G } = banco(2, [D(2)]); G[1].casella = 1; await p.turno(0); assert.equal(G[0].casella, 2); });
+await prova('con il 6 si gioca ancora', async () => { const { p, G } = banco(2, [D(6), D(1)]); await p.turno(0); assert.equal(G[0].casella, 6); });
+await prova('la banca paga 2000 a chi passa', async () => { const { p, G } = banco(2, [D(2)]); G[0].casella = 5; await p.turno(0); assert.equal(G[0].casella, 7); assert.equal(G[0].soldi, 18000); });
+await prova('la prima uscita dalla partenza non fa incassare', async () => { const { p, G } = banco(2, [D(1)]); await p.turno(0); assert.equal(G[0].soldi, 16000); });
+await prova('al Comune un ingresso per ciascun albergo', async () => { const { p, st, G } = banco(2, [D(4)], { ingresso: (q, d) => ({ id: d.mondi[0], casella: d.posti[d.mondi[0]][0] }) }); G[0].casella = 23; for (const m of ['egitto', 'lapponia', 'sicilia']) st.mondi[m].di = 0; st.mondi.egitto.edifici = st.mondi.lapponia.edifici = 1; await p.turno(0); assert.equal(Object.keys(st.ingressi).length, 2); assert.equal(G[0].soldi, 15700); });
+await prova('un solo ingresso per casella, mai sulle grigie', async () => { const { p, st } = banco(2, []); st.ingressi[3] = 'maldive'; assert(!p.postiIngresso('cina').includes(3)); for (const g of [0, 7]) for (const m in MONDI) assert(!p.postiIngresso(m).includes(g)); });
+await prova('chi si ferma paga notti per prezzo', async () => { const { p, st, G } = banco(2, [D(2), D(4)]); Object.assign(st.mondi.maldive, { di: 1, edifici: 2 }); st.ingressi[1] = 'maldive'; await p.turno(0); assert.equal(G[0].soldi, 15000); assert.equal(G[1].soldi, 17000); });
+await prova('dal proprio albergo non si paga', async () => { const { p, st, G } = banco(2, [D(2)]); Object.assign(st.mondi.maldive, { di: 0, edifici: 2 }); st.ingressi[1] = 'maldive'; await p.turno(0); assert.equal(G[0].soldi, 16000); });
+await prova('regalo: edificio, poi parco giochi', async () => { const { p, st, G } = banco(2, [D(1), D(1)], { regalo: 'sicilia' }); G[0].casella = 9; st.mondi.sicilia.di = 0; await p.turno(0); assert.equal(st.mondi.sicilia.edifici, 1); G[0].casella = 9; st.mondi.sicilia.edifici = 3; await p.turno(0); assert.equal(st.mondi.sicilia.parco, true); assert.equal(G[0].soldi, 16000); });
+await prova('asta: debito pagato e atto al compratore', async () => { const { p, st, G } = banco(3, [D(2), D(6)], { vendi: 'cina', offri: (q, d) => (q === 2 && !d.offerta ? 2000 : 0) }); G[0].soldi = 100; Object.assign(st.mondi.maldive, { di: 1, edifici: 1 }); st.ingressi[1] = 'maldive'; Object.assign(st.mondi.cina, { di: 0, edifici: 1 }); await p.turno(0); assert.equal(st.mondi.cina.di, 2); assert.equal(st.mondi.cina.edifici, 1); assert.equal(G[0].soldi, 100 + 2000 - 900); assert.equal(G[1].soldi, 16900); });
+await prova('nessuna offerta: demolito; bancarotta; in due niente banca', async () => { const { p, st, G } = banco(3, [D(2), D(6)], { vendi: 'cina', offri: 0 }); G[0].soldi = 100; Object.assign(st.mondi.maldive, { di: 1, edifici: 1 }); st.ingressi[1] = 'maldive'; Object.assign(st.mondi.cina, { di: 0, edifici: 1 }); st.ingressi[20] = 'cina'; await p.turno(0); assert.deepEqual(st.mondi.cina, { di: null, edifici: 0, parco: false }); assert(!(20 in st.ingressi)); assert(G[0].fuori); assert.equal(G[1].soldi, 16100); assert(st.senzaBanca); });
+await prova('permesso doppio non pagabile: si vende il terreno e il costo cade', async () => { const { p, st, G } = banco(2, [D(2), F('doppio')], { permesso: { id: 'maldive', n: 1 }, vendi: 'maldive', offri: (q, d) => (d.offerta ? 0 : 500) }); G[0].soldi = 2500; st.mondi.maldive.di = 0; await p.turno(0); assert.equal(st.mondi.maldive.di, 1); assert.equal(st.mondi.maldive.edifici, 0); assert.equal(G[0].soldi, 3000); });
+
+// Partite intere fra computer: arrivano in fondo? I soldi restano in ordine?
+for (const [n, giri] of [[2, 0], [3, 0], [4, 0], [2, 12], [4, 12]]) {
+  const turni = [], vince = Array(n).fill(0), presi = {}; let lunghe = 0;
+  for (let k = 0; k < 1500; k++) {
+    let t = 0; const st = nuovoStato(nomi(n), { giri });
+    const p = new Partita(st, { scegli: async (q, d) => sceltaComputer(p, q, d), evento: async (e, d) => {
+      if (e === 'turno' && ++t > 3000) { st.fine = true; st.vincitore = -1; }
+      for (const g of st.giocatori) assert(g.soldi >= 0 && Number.isInteger(g.soldi), e);
+      for (const m of Object.values(st.mondi)) assert(m.di === null || !st.giocatori[m.di].fuori);
+    } });
+    await p.gioca(); turni.push(t);
+    if (st.vincitore < 0) { lunghe++; continue; }
+    vince[st.vincitore]++; for (const id of p.miei(st.vincitore)) presi[id] = (presi[id] || 0) + 1;
+  }
+  turni.sort((a, b) => a - b);
+  console.log(`${n} giocatori, giri ${giri || 'senza limite'}: turni mediani ${turni[750]}, 90% entro ${turni[1350]}, max ${turni[1499]}, infinite ${lunghe}, vittorie ${vince}`, giri ? '' : presi);
+}
+await prova("Alberg's Bay: stesse caselle e stessi prezzi, luoghi diversi", async () => {
+  const prima = CASELLE.map((c) => [c.tipo, c.fuori, c.dentro]), primo = TABELLONI.mondi.mondi; scegliTabellone('bay');
+  assert.equal(Object.keys(MONDI).length, 8);
+  CASELLE.forEach((c, i) => ['fuori', 'dentro'].forEach((l, j) => assert.equal(c[l] && MONDI[c[l]].posto, prima[i][j + 1])));
+  for (const id in MONDI) { const a = MONDI[id], b = primo[a.posto]; assert(!(id in primo)); assert.deepEqual([a.terreno, a.edifici, a.parco, a.notte], [b.terreno, b.edifici, b.parco, b.notte]); assert.equal(a.pezzi.length, a.edifici.length); }
+  for (let k = 0; k < 300; k++) { const st = nuovoStato(nomi(4), { giri: 12 }), p = new Partita(st, { scegli: async (q, d) => sceltaComputer(p, q, d), evento: async () => {} }); await p.gioca(); assert(st.fine && st.tabellone === 'bay'); }
+  scegliTabellone('mondi');
+});
+console.log(ok, 'prove passate');
