@@ -23,6 +23,7 @@ const ERBA = { parigi: [4200, ['#7fae4a', '#94c05a']], cina: [3000, ['#74a845', 
 const LARGO = { sicilia: 2, hawaii: 2, giappone: 1.55, fiabe: 1.9 }; // ingombro del paesaggio
 const TEMA = { mondi: { cielo: '#a9e2f2', strada: '#3a3d45', bordo: '#ece4d2', vele: ['#ff6f61', '#ffd23a', '#7a5cd6', '#ff8f3a'] }, bay: { cielo: '#cfd8fb', strada: '#4a4560', bordo: '#f1e4f2', vele: ['#a886d9', '#ffd23a', '#ff8fc0', '#59a8f0'] } };
 const posto = (id) => POSTI[MONDI[id].posto];
+const case_ = (id) => posto(id).edifici.slice(0, MONDI[id].edifici.length);
 
 function tela(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
@@ -118,11 +119,11 @@ export class Scena {
     for (const id in MONDI) {
       const bordo = zone[id], t = this.forma(bordo, 0.13, SUOLO[id], 0, 0, TERRA[id]); this.confini[id] = bordo; t.userData.mondo = id; this.terre[id] = t; this.s.add(t);
       const giu = new THREE.Group();
-      this.piazzole[id] = posto(id).edifici.map((l, i) => { const g = crea((k) => { const w = i ? 2 : 3; k.box('#fffaf0', 0, 0, 0, w, 0.05, i ? 1.9 : 2.3); k.box(MONDI[id].colore, 0, 0.02, 0, w - 0.16, 0.05, (i ? 1.9 : 2.3) - 0.16); }); return this.posaIn(g, l, 0.12); });
+      this.piazzole[id] = case_(id).map((l, i) => { const g = crea((k) => { const w = i ? 2 : 3; k.box('#fffaf0', 0, 0, 0, w, 0.05, i ? 1.9 : 2.3); k.box(MONDI[id].colore, 0, 0.02, 0, w - 0.16, 0.05, (i ? 1.9 : 2.3) - 0.16); }); return this.posaIn(g, l, 0.12); });
       this.s.add(...this.piazzole[id]);
       const pa = M.paesaggio(id), gr = posto(id).paese[2] || 1; pa.position.copy(this.luogo(posto(id).paese, 0.13)); pa.scale.setScalar(gr); this.gira(pa, id + '_paese'); giu.add(pa);
       for (const [nome, x, y, sc] of DECORI[id]) { const o = crea((k) => M.decoro(k, nome)); this.posaIn(o, [x, y]); o.scale.setScalar(sc); giu.add(o); if (!/rose|girasoli|lavanda|lecca/.test(nome)) this.ostacoli.push({ x: o.position.x, z: o.position.z, r: 0.3 }); if (/lampione|lanterna|lanternina/.test(nome)) this.chiarore(o.position, 1.5, nome.startsWith('lantern') ? '#ff7a4a' : '#ffc873'); }
-      posto(id).edifici.forEach((l, i) => { const p = this.luogo(l); this.ostacoli.push({ x: p.x, z: p.z, r: i ? 1.2 : 1.6, casa: 1 }); this.chiarore(p, i ? 2.6 : 3.6, '#ffb765', id, i); }); for (const [q, r, casa] of [[posto(id).parco, 1.2, 1], [posto(id).paese, LARGO[id] || 1.5 * gr]]) { const p = this.luogo(q); this.ostacoli.push({ x: p.x, z: p.z, r, casa }); } if (['cina', 'massa', 'londra'].includes(id)) for (const k of [-1.8, 1.8]) this.ostacoli.push({ x: pa.position.x + k * gr, z: pa.position.z, r: gr });
+      case_(id).forEach((l, i) => { const p = this.luogo(l); this.ostacoli.push({ x: p.x, z: p.z, r: i ? 1.2 : 1.6, casa: 1 }); this.chiarore(p, i ? 2.6 : 3.6, '#ffb765', id, i); }); for (const [q, r, casa] of [[posto(id).parco, 1.2, 1], [posto(id).paese, LARGO[id] || 1.5 * gr]]) { const p = this.luogo(q); this.ostacoli.push({ x: p.x, z: p.z, r, casa }); } if (['cina', 'massa', 'londra'].includes(id)) for (const k of [-1.8, 1.8]) this.ostacoli.push({ x: pa.position.x + k * gr, z: pa.position.z, r: gr });
       this.s.add(giu, this.sparsi(id));
     }
     // acqua di Venezia e laguna delle Maldive
@@ -169,7 +170,7 @@ export class Scena {
   }
   // fiori, sassi, conchiglie: un solo oggetto per mondo, lontano dagli edifici
   sparsi(id) {
-    const occupati = [...posto(id).edifici, posto(id).parco, posto(id).paese, FONTANA, [492, 1030]].map((l) => this.luogo(l)), scatola = new THREE.Box3().setFromPoints(this.confini[id]); let q = id.length * 7.3; const caso = () => { q = Math.sin(q * 12.9898 + 4.1) * 43758.5453; return (q -= Math.floor(q)); };
+    const occupati = [...case_(id), posto(id).parco, posto(id).paese, FONTANA, [492, 1030]].map((l) => this.luogo(l)), scatola = new THREE.Box3().setFromPoints(this.confini[id]); let q = id.length * 7.3; const caso = () => { q = Math.sin(q * 12.9898 + 4.1) * 43758.5453; return (q -= Math.floor(q)); };
     return crea((k) => { for (let i = 0, n = 0; i < 900 && n < 60; i++) { const p = V(lerp(scatola.min.x, scatola.max.x, caso()), 0, lerp(scatola.min.z, scatola.max.z, caso())); if (!this.nelMondo(p, id, 2.05) || occupati.some((o, j) => o.distanceTo(p) < (j ? 1.7 : 2.1))) continue; n++; k.dentro(p.x, 0.13, p.z, caso() * 6.28, 0.8 + caso() * 0.7, () => M.sparso(k, id, n)); } });
   }
   libero(p, r = 0.1) { return this.ostacoli.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.r + r); }

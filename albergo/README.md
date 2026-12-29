@@ -26,3 +26,4 @@ Si sceglie dal menu: "Il mondo degli alberghi" o "Alberg's Bay". Hanno la stessa
 
 - `js/visita.js`: il pupazzetto, dove può camminare, la strada più corta e gli interni degli alberghi.
 - La partita si ferma durante la visita e riprende dallo stesso punto.
+- Prezzi, tariffe e numero di edifici sono quelli del gioco da tavolo (edizione 2023-2024). Le partite salvate prima del 29/12/2026 finiscono con i valori di allora (`PRIMA` in `js/dati.js`).

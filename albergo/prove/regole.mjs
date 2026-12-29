@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { MONDI, TABELLONI, scegliTabellone, CASELLE, casellePerMondo, FACCE } from '../js/dati.js';
 import { Partita, nuovoStato, sceltaComputer } from '../js/motore.js';
+import { POSTI } from '../js/tavola.js';
 import { decide } from '../js/computer.js';
 const nomi = (n) => Array.from({ length: n }, (_, i) => ({ nome: 'G' + i, colore: i, cpu: true }));
 const dadi = (lista) => () => { assert(lista.length, 'dadi finiti'); return lista.shift(); };
@@ -11,6 +12,7 @@ const banco = (n, tiri, scelte = {}) => {
   const p = new Partita(st, { scegli: async (q, d) => { const f = scelte[d.tipo]; return typeof f === 'function' ? f(q, d) : f; }, evento: async (t, d) => ev.push([t, d]) }, dadi(tiri));
   return { p, st, ev, G: st.giocatori };
 };
+scegliTabellone('mondi', 1); // le prove delle regole usano i numeri della prima edizione, che servono ancora alle partite salvate
 let ok = 0; const prova = async (nome, f) => { await f(); ok++; console.log('ok', nome); };
 for (const id in MONDI) assert.equal(MONDI[id].notte.length, MONDI[id].edifici.length + 1, id);
 for (const id in MONDI) assert(casellePerMondo(id).some((c) => CASELLE[c].tipo === 'V'), id + ' senza vendita');
@@ -32,6 +34,14 @@ await prova('regalo: edificio, poi parco giochi', async () => { const { p, st, G
 await prova('asta: debito pagato e atto al compratore', async () => { const { p, st, G } = banco(3, [D(2), D(6)], { vendi: 'cina', offri: (q, d) => (q === 2 && !d.offerta ? 2000 : 0) }); G[0].soldi = 100; Object.assign(st.mondi.maldive, { di: 1, edifici: 1 }); st.ingressi[1] = 'maldive'; Object.assign(st.mondi.cina, { di: 0, edifici: 1 }); await p.turno(0); assert.equal(st.mondi.cina.di, 2); assert.equal(st.mondi.cina.edifici, 1); assert.equal(G[0].soldi, 100 + 2000 - 900); assert.equal(G[1].soldi, 16900); });
 await prova('nessuna offerta: demolito; bancarotta; in due niente banca', async () => { const { p, st, G } = banco(3, [D(2), D(6)], { vendi: 'cina', offri: 0 }); G[0].soldi = 100; Object.assign(st.mondi.maldive, { di: 1, edifici: 1 }); st.ingressi[1] = 'maldive'; Object.assign(st.mondi.cina, { di: 0, edifici: 1 }); st.ingressi[20] = 'cina'; await p.turno(0); assert.deepEqual(st.mondi.cina, { di: null, edifici: 0, parco: false }); assert(!(20 in st.ingressi)); assert(G[0].fuori); assert.equal(G[1].soldi, 16100); assert(st.senzaBanca); });
 await prova('permesso doppio non pagabile: si vende il terreno e il costo cade', async () => { const { p, st, G } = banco(2, [D(2), F('doppio')], { permesso: { id: 'maldive', n: 1 }, vendi: 'maldive', offri: (q, d) => (d.offerta ? 0 : 500) }); G[0].soldi = 2500; st.mondi.maldive.di = 0; await p.turno(0); assert.equal(st.mondi.maldive.di, 1); assert.equal(st.mondi.maldive.edifici, 0); assert.equal(G[0].soldi, 3000); });
+
+await prova('una partita salvata prima usa i valori vecchi', async () => { assert.equal(MONDI.maldive.edifici.length, 3); assert.equal(MONDI.maldive.terreno, 1500); assert.equal(nuovoStato(nomi(2)).edizione, 1); });
+scegliTabellone('mondi');
+await prova('prezzi ed edifici come nel gioco da tavolo', async () => {
+  const v = { parigi: [3500, 250, 12000, 5000, 1200, 4], lapponia: [2000, 150, 5000, 2000, 500, 3], maldive: [500, 100, 1800, 250, 600, 1], cina: [1000, 100, 5000, 250, 400, 3], egitto: [1500, 100, 3900, 1000, 300, 3], sicilia: [2500, 200, 9800, 3000, 600, 4], massa: [3000, 250, 10900, 4000, 750, 5], venezia: [2500, 200, 12000, 2500, 1000, 5] };
+  for (const t in TABELLONI) { scegliTabellone(t); for (const id in MONDI) { const m = MONDI[id]; assert.deepEqual([m.terreno, m.ingresso, m.edifici.reduce((a, b) => a + b), m.parco, m.notte.at(-1), m.edifici.length], v[m.posto], id); assert.equal(m.notte.length, m.edifici.length + 1); assert.equal(m.pezzi.length, m.edifici.length); assert(POSTI[m.posto].edifici.length >= m.edifici.length); } }
+  scegliTabellone('mondi');
+});
 
 // Partite intere fra computer: arrivano in fondo? I soldi restano in ordine?
 for (const [n, giri] of [[2, 0], [3, 0], [4, 0], [2, 12], [4, 12]]) {

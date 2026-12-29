@@ -100,7 +100,7 @@ export const EDIFICI = {
     } else { k.dentro(0, 0.12, 0, 0, 1, () => k.porta(t, d / 2)); for (const x of [-w * 0.42, w * 0.42]) { k.cil(s, x, 0.1, d / 2 + 0.25, 0.09, h - 0.05); k.cono('#57a05a', x, h - 0.05, d / 2 + 0.25, 0.17, 0.16, { rx: Math.PI }); } k.box(t, 0, h + 0.04, d / 2 + 0.2, w + 0.08, 0.09, 0.46); if (i === 1) k.cupola(t, 0, h + 0.1, 0, 0.42); }
   },
   sicilia(k, i) {
-    const pr = !i, w = pr ? 2.6 : 1.6, d = pr ? 1.8 : 1.4, h = pr ? 1.75 : 1.2, muro = ['#ffd75e', '#ffb68a', '#fbf4e4'][i], tetto = '#d06a43';
+    const pr = !i, w = pr ? 2.6 : 1.6, d = pr ? 1.8 : 1.4, h = pr ? 1.75 : 1.2, muro = ['#ffd75e', '#ffb68a', '#fbf4e4', '#f7a9a0'][i], tetto = '#d06a43';
     k.box('#e9dcc2', 0, 0, 0, w + 0.14, 0.12, d + 0.14); k.box(muro, 0, 0.1, 0, w, h, d); k.finestre(w, d, 0.18, h - 0.14, pr ? 2 : 1, pr ? 5 : 3, { porta: 1, arco: pr, h: pr ? 0.42 : 0.55, imposte: pr ? null : '#2f8f7f', balcone: '#fff' });
     k.dentro(0, 0.1, 0, 0, 1, () => k.porta('#2f7f9e', d / 2)); k.box('#fff8ea', 0, h + 0.08, 0, w + 0.14, 0.08, d + 0.14);
     k.metti(crea.piramide, tetto, 0, h + 0.4, 0, (w + 0.2) / 1.414, 0.5, (d + 0.2) / 1.414, {});
@@ -108,7 +108,7 @@ export const EDIFICI = {
     for (const x of [-w * 0.4, w * 0.4]) { k.cil('#c8643c', x, 0, d / 2 + 0.25, 0.1, 0.2, { su: 1.2 }); k.sfera('#4f9a45', x, 0.34, d / 2 + 0.25, 0.18); k.sfera('#ffe23a', x + 0.1, 0.36, d / 2 + 0.38, 0.05); k.sfera('#ffe23a', x - 0.08, 0.42, d / 2 + 0.37, 0.05); }
   },
   massa(k, i) {
-    const pr = !i, w = pr ? 2.4 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 1.7 : 1.15, muro = ['#d6c3a0', '#cbb48d', '#dccbb0'][i], tetto = '#b9603c';
+    const pr = !i, w = pr ? 2.4 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 1.7 : 1.15, muro = ['#d6c3a0', '#cbb48d', '#dccbb0', '#d2b58f', '#c7bda6'][i], tetto = '#b9603c';
     k.box(muro, 0, 0, 0, w, h, d);
     for (let j = 0; j < (pr ? 46 : 26); j++) { const a = Math.sin(j * 12.9) * 43758.5, u = a - Math.floor(a), b = Math.sin(j * 78.2) * 9631.3, v = b - Math.floor(b), s = j % 2 ? 1 : -1; k.box(['#bda780', '#e6d7b8', '#a99470'][j % 3], (u - 0.5) * (w - 0.3), 0.05 + v * (h - 0.2), s * d / 2, 0.2, 0.09, 0.025); }
     k.finestre(w, d, 0.08, h - 0.06, pr ? 2 : 1, pr ? 4 : 3, { porta: 1, imposte: '#5d7f4a', bordo: '#efe4cb', w: 0.19 }); k.porta('#7a4526', d / 2); k.falda(muro, 0, h, 0, w, 0.52, d);
@@ -118,7 +118,7 @@ export const EDIFICI = {
     for (const x of [-w * 0.36, w * 0.3]) { k.cil('#c8643c', x, 0, d / 2 + 0.18, 0.09, 0.15); k.sfera('#e0405a', x, 0.22, d / 2 + 0.18, 0.12); }
   },
   venezia(k, i) {
-    const pr = !i, w = pr ? 2.6 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 2.3 : 1.65, r = 3, muro = ['#eea0a8', '#f2c078', '#e48f6a', '#c9d6b4'][i];
+    const pr = !i, w = pr ? 2.6 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 2.3 : 1.65, r = 3, muro = ['#eea0a8', '#f2c078', '#e48f6a', '#c9d6b4', '#a9c4d8'][i];
     k.box('#efe7d6', 0, 0, 0, w + 0.14, 0.16, d + 0.14); k.box(muro, 0, 0.14, 0, w, h, d); k.finestre(w, d, 0.2, h - 0.1, r, pr ? 5 : 3, { porta: 1, arco: 1, h: h / r * 0.44, w: 0.19, balcone: '#fff8ee' });
     k.dentro(0, 0.14, 0, 0, 1, () => k.porta('#27506b', d / 2)); k.box('#fff8ee', 0, h + 0.1, 0, w + 0.14, 0.1, d + 0.14);
     for (let x = -w / 2 + 0.12; x < w / 2; x += 0.26) for (const s of [-1, 1]) k.cono('#fff8ee', x, h + 0.2, s * (d / 2 + 0.01), 0.07, 0.24, { lati: 6 });

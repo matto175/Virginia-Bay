@@ -3,7 +3,7 @@
 import { MONDI, tavola, CASELLE, N, LINEA_BANCA, LINEA_COMUNE, PAGA_BANCA, FACCE, soldiIniziali, confinanti, casellePerMondo } from './dati.js';
 
 export const nuovoStato = (giocatori, { giri = 0, primo = 0, livello = 'normale' } = {}) => ({
-  v: 2, tabellone: tavola.nome, livello, giri, giro: 1, primo, turno: primo, fine: false, vincitore: null, senzaBanca: false, inizio: giocatori.length,
+  v: 2, tabellone: tavola.nome, edizione: tavola.edizione, livello, giri, giro: 1, primo, turno: primo, fine: false, vincitore: null, senzaBanca: false, inizio: giocatori.length,
   giocatori: giocatori.map((g) => ({ nome: g.nome, colore: g.colore, cpu: !!g.cpu, soldi: soldiIniziali(giocatori.length), casella: -1, fuori: false })),
   mondi: Object.fromEntries(Object.keys(MONDI).map((id) => [id, { di: null, edifici: 0, parco: false }])),
   ingressi: {}, // casella -> mondo

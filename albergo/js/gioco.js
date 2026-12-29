@@ -1,5 +1,5 @@
 // Interfaccia: collega le regole (motore.js) alla scena 3D (scena.js).
-import { MONDI, TABELLONI, tavola, scegliTabellone, CASELLE, NOMI_TIPO, NOME_AUTO, confinanti, casellePerMondo, PAGA_BANCA } from './dati.js';
+import { MONDI, TABELLONI, EDIZIONE, tavola, scegliTabellone, CASELLE, NOMI_TIPO, NOME_AUTO, confinanti, casellePerMondo, PAGA_BANCA } from './dati.js';
 import { Partita, nuovoStato } from './motore.js';
 import { decide, LIVELLI } from './computer.js';
 import { Scena } from './scena.js';
@@ -17,7 +17,7 @@ const el = (tag, attr = {}, ...figli) => { const e = document.createElement(tag)
 const memoria = { leggi(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, scrivi(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* navigazione privata */ } } };
 
 // il tabellone scelto: nome, colori della pagina e delle auto
-function vesti(nome) { scegliTabellone(nome); const t = TABELLONI[tavola.nome]; COLORI = t.auto; document.body.classList.toggle('bay', tavola.nome === 'bay'); $('titolo').replaceChildren(...(tavola.nome === 'bay' ? [...t.titolo].map((l, i) => el('span', { class: 'l' + (i % 4) }, l)) : [t.titolo])); $('titolo').setAttribute('aria-label', t.titolo); }
+function vesti(nome, edizione) { scegliTabellone(nome, edizione); const t = TABELLONI[tavola.nome]; COLORI = t.auto; document.body.classList.toggle('bay', tavola.nome === 'bay'); $('titolo').replaceChildren(...(tavola.nome === 'bay' ? [...t.titolo].map((l, i) => el('span', { class: 'l' + (i % 4) }, l)) : [t.titolo])); $('titolo').setAttribute('aria-label', t.titolo); }
 vesti(memoria.leggi('albergoTabellone') || 'mondi');
 let scena, partita = null, viva = 0, ritmo = 1, salta = null;
 try { scena = new Scena($('scena')); $('attesa').hidden = true; } catch (e) { console.error(e); $('attesa').textContent = 'Questo browser non riesce a mostrare il 3D. Prova con Chrome, Edge, Firefox o Safari aggiornati.'; }
@@ -121,9 +121,9 @@ function avvia(stato) {
 
 // ---------- menu
 // cambia tabellone: l'isola si rimonta, quindi prima si mostra l'attesa
-async function cambia(nome) {
-  if (nome === tavola.nome) return; viva++; partita = null; $('attesa').hidden = false; $('menu').inert = true; await new Promise((ok) => setTimeout(ok, 60));
-  vesti(nome); memoria.scrivi('albergoTabellone', nome); scena.monta(); $('attesa').hidden = true; $('menu').inert = false; disegnaTavole(); disegnaPosti();
+async function cambia(nome, edizione = EDIZIONE) {
+  if (nome === tavola.nome && edizione === tavola.edizione) return; viva++; partita = null; $('attesa').hidden = false; $('menu').inert = true; await new Promise((ok) => setTimeout(ok, 60));
+  vesti(nome, edizione); memoria.scrivi('albergoTabellone', nome); scena.monta(); $('attesa').hidden = true; $('menu').inert = false; disegnaTavole(); disegnaPosti();
 }
 function disegnaTavole() {
   $('tavole').replaceChildren(...Object.entries(TABELLONI).map(([k, t]) => { const n = el('input', { type: 'radio', name: 'tavola', value: k, id: 'tavola-' + k }); n.checked = k === tavola.nome; n.onchange = async () => { suona('si'); tieniPosti(); await cambia(k); alMenu(); $('tavola-' + k).focus(); }; return el('label', { class: k }, n, el('span', {}, el('b', {}, t.nome), el('small', {}, t.luoghi))); }));
@@ -131,6 +131,7 @@ function disegnaTavole() {
 const leggiPosti = () => COLORI.map((c, i) => ({ nome: $('nome' + i).value.trim(), tipo: document.querySelector(`[name=tipo${i}]:checked`).value }));
 const tieniPosti = () => memoria.scrivi('albergoPosti', leggiPosti());
 function alMenu() {
+  if (tavola.edizione !== EDIZIONE) return void cambia(tavola.nome).then(alMenu); // dopo una partita con i prezzi di prima
   nomiAnimali = daScoprire();
   viva++; salta = null; $('pannello').hidden = true; $('barra').hidden = true; $('avviso').classList.remove('su'); document.body.classList.add('in-menu'); $('b-continua').hidden = !salvata();
   // sullo sfondo, l'isola con tutti gli alberghi
@@ -155,7 +156,7 @@ $('iscrizione').onsubmit = (e) => {
   if (chi.length < 2) { avviso('Servono almeno due giocatori'); return; }
   suona('si'); avvia(nuovoStato(chi, { giri: +document.querySelector('[name=durata]:checked').value, livello: livelloScelto() }));
 };
-$('b-continua').onclick = async () => { const s = salvata(); if (s) { suona('si'); tieniPosti(); await cambia(s.tabellone || 'mondi'); avvia(s); } };
+$('b-continua').onclick = async () => { const s = salvata(); if (s) { suona('si'); tieniPosti(); await cambia(s.tabellone || 'mondi', s.edizione || 1); avvia(s); } };
 
 // ---------- fogli: regole, elenco degli alberghi, atto di proprietà
 function foglio(...c) { $('foglio-dentro').replaceChildren(...c); $('foglio').open || $('foglio').showModal(); $('foglio-dentro').scrollTop = 0; }
