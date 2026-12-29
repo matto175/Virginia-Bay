@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { MONDI, TABELLONI, scegliTabellone, CASELLE, casellePerMondo, FACCE } from '../js/dati.js';
 import { Partita, nuovoStato, sceltaComputer } from '../js/motore.js';
+import { decide } from '../js/computer.js';
 const nomi = (n) => Array.from({ length: n }, (_, i) => ({ nome: 'G' + i, colore: i, cpu: true }));
 const dadi = (lista) => () => { assert(lista.length, 'dadi finiti'); return lista.shift(); };
 const D = (n) => (n - 0.5) / 6, F = (f) => (FACCE.indexOf(f) + 0.5) / 6;
@@ -49,6 +50,16 @@ for (const [n, giri] of [[2, 0], [3, 0], [4, 0], [2, 12], [4, 12]]) {
   turni.sort((a, b) => a - b);
   console.log(`${n} giocatori, giri ${giri || 'senza limite'}: turni mediani ${turni[750]}, 90% entro ${turni[1350]}, max ${turni[1499]}, infinite ${lunghe}, vittorie ${vince}`, giri ? '' : presi);
 }
+await prova('livelli: il difficile batte il normale, il normale batte il facile, senza bloccarsi', async () => {
+  for (const tav of ['mondi', 'bay']) { scegliTabellone(tav);
+    for (const [bravo, meno] of [['difficile', 'normale'], ['normale', 'facile']]) {
+      let v = 0, fatte = 0;
+      for (let k = 0; k < 600; k++) { let t = 0; const st = nuovoStato(nomi(2)), p = new Partita(st, { scegli: async (q, d) => { st.livello = q === k % 2 ? bravo : meno; return decide(p, q, d); }, evento: async (e) => { if (e === 'turno' && ++t > 3000) { st.fine = true; st.vincitore = -1; } } }); await p.gioca(); if (st.vincitore >= 0) { fatte++; v += st.vincitore === k % 2; } }
+      assert(fatte > 590, 'partite infinite'); assert(v / fatte > 0.58, `${bravo} vince solo ${v / fatte}`);
+    } }
+  scegliTabellone('mondi');
+});
+await prova('una partita salvata senza livello continua come normale', async () => { const st = nuovoStato(nomi(2)); delete st.livello; const p = new Partita(st, { scegli: async (q, d) => decide(p, q, d), evento: async () => {} }); await p.gioca(); assert(st.fine); });
 await prova("Alberg's Bay: stesse caselle e stessi prezzi, luoghi diversi", async () => {
   const prima = CASELLE.map((c) => [c.tipo, c.fuori, c.dentro]), primo = TABELLONI.mondi.mondi; scegliTabellone('bay');
   assert.equal(Object.keys(MONDI).length, 8);

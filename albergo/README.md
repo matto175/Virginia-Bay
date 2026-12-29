@@ -1,6 +1,6 @@
 # Albergo, il mondo degli alberghi
 
-Gioco da tavolo in 3D per la famiglia: da 2 a 4 giocatori sullo stesso computer, anche contro il computer.
+Gioco da tavolo in 3D per la famiglia: da 2 a 4 giocatori sullo stesso computer, anche contro il computer (facile, normale, difficile: `js/computer.js`).
 
 Si apre `index.html` da un sito (per esempio GitHub Pages); con il doppio clic sul file i browser bloccano i moduli. In locale: `npx serve`.
 

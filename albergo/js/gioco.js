@@ -1,6 +1,7 @@
 // Interfaccia: collega le regole (motore.js) alla scena 3D (scena.js).
 import { MONDI, TABELLONI, tavola, scegliTabellone, CASELLE, NOMI_TIPO, NOME_AUTO, confinanti, casellePerMondo, PAGA_BANCA } from './dati.js';
-import { Partita, nuovoStato, sceltaComputer } from './motore.js';
+import { Partita, nuovoStato } from './motore.js';
+import { decide, LIVELLI } from './computer.js';
 import { Scena } from './scena.js';
 import { CURIOSITA, daScoprire } from './animali.js';
 import { TASTI } from './visita.js';
@@ -112,7 +113,7 @@ function avvia(stato) {
   const io3 = ++viva, fermo = new Promise(() => {}), ok = (f) => async (...a) => { await attesaVisita; if (io3 !== viva) return fermo; const r = await f(...a); return io3 !== viva ? fermo : r; };
   document.body.classList.remove('in-menu'); $('barra').hidden = false; scena.vetrina = false; scena.misura(); scena.azzera(); scena.luce(0); scena.meta.a = 0;
   nomiAnimali = daScoprire(); partita = new Partita(stato, {
-    scegli: ok(async (p, d) => { if (!G(p).cpu) return DOMANDE[d.tipo](p, d); if (d.tipo === 'lancia') mostra(p, `Gioca ${G(p).nome}`, 'Il computer sta pensando…', [], dado()); await pausa(d.tipo === 'offri' ? 350 : 700); return sceltaComputer(partita, p, d); }),
+    scegli: ok(async (p, d) => { if (!G(p).cpu) return DOMANDE[d.tipo](p, d); if (d.tipo === 'lancia') mostra(p, `Gioca ${G(p).nome}`, 'Il computer sta pensando…', [], dado()); await pausa(d.tipo === 'offri' ? 350 : 700); return decide(partita, p, d); }),
     evento: ok((t, d) => EVENTI[t](d)),
   });
   scena.turno = stato.turno; scena.prepara(stato, stato.giocatori.map((g) => COLORI[g.colore].c)); scena.tutto(); aggiorna(); partita.gioca();
@@ -138,15 +139,21 @@ function alMenu() {
 }
 const salvata = () => { const s = memoria.leggi('albergoPartita'); return s && s.v === 2 && !s.fine && s.giocatori?.length > 1 ? s : null; };
 const macchinina = (c) => { const d = el('div'); d.innerHTML = `<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M3 20l2-7 12-3 8-5h12l7 6 11 3 3 6-2 3H5z" fill="${c}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M22 11l5-4h8l5 4z" fill="#bfe0f2"/><circle cx="16" cy="23" r="5.500" fill="#17171c" stroke="#fff" stroke-width="2"/><circle cx="46" cy="23" r="5.500" fill="#17171c" stroke="#fff" stroke-width="2"/></svg>`; return d.firstChild; };
+const livelloScelto = () => document.querySelector('[name=livello]:checked')?.value || 'normale';
+// la scelta del livello serve solo se gioca almeno un computer
+function mostraLivello() { $('livello').hidden = !leggiPosti().some((q) => q.tipo === 'cpu'); }
+{ const v = memoria.leggi('albergoLivello');
+  $('livelli').replaceChildren(...Object.entries(LIVELLI).map(([k, t]) => { const n = el('input', { type: 'radio', name: 'livello', value: k, id: 'l-' + k }); n.checked = k === (LIVELLI[v] ? v : 'normale'); n.onchange = () => memoria.scrivi('albergoLivello', k); return el('label', {}, n, el('span', {}, t)); })); }
 function disegnaPosti() {
   const v = memoria.leggi('albergoPosti') || [];
-  $('posti').replaceChildren(...COLORI.map((c, i) => { const tipo = v[i]?.tipo || (i < 2 ? 'persona' : 'vuoto'); const r = el('div', { class: 'posto' + (tipo === 'vuoto' ? ' vuoto' : '') }, macchinina(c.c), el('input', { type: 'text', id: 'nome' + i, maxlength: 14, 'aria-label': `Nome, ${NOME_AUTO} ${c.nome}`, autocomplete: 'off', placeholder: `${NOME_AUTO} ${c.nome}` }), el('div', { class: 'sceglie', role: 'group', 'aria-label': `Chi guida la ${NOME_AUTO} ${c.nome}` }, ...[['persona', 'Persona'], ['cpu', 'Computer'], ['vuoto', 'Nessuno']].map(([k, t]) => { const n = el('input', { type: 'radio', name: 'tipo' + i, value: k, id: `t${i}-${k}` }); n.checked = k === tipo; n.onchange = () => r.classList.toggle('vuoto', k === 'vuoto'); return el('label', {}, n, el('span', {}, t)); }))); r.querySelector('input').value = v[i]?.nome || ''; return r; }), el('p', { class: 'chi' }, 'Comincia il primo della lista: di solito il più giovane.'));
+  $('posti').replaceChildren(...COLORI.map((c, i) => { const tipo = v[i]?.tipo || (i < 2 ? 'persona' : 'vuoto'); const r = el('div', { class: 'posto' + (tipo === 'vuoto' ? ' vuoto' : '') }, macchinina(c.c), el('input', { type: 'text', id: 'nome' + i, maxlength: 14, 'aria-label': `Nome, ${NOME_AUTO} ${c.nome}`, autocomplete: 'off', placeholder: `${NOME_AUTO} ${c.nome}` }), el('div', { class: 'sceglie', role: 'group', 'aria-label': `Chi guida la ${NOME_AUTO} ${c.nome}` }, ...[['persona', 'Persona'], ['cpu', 'Computer'], ['vuoto', 'Nessuno']].map(([k, t]) => { const n = el('input', { type: 'radio', name: 'tipo' + i, value: k, id: `t${i}-${k}` }); n.checked = k === tipo; n.onchange = () => { r.classList.toggle('vuoto', k === 'vuoto'); mostraLivello(); if (k === 'cpu') $('livello').scrollIntoView({ block: 'end', behavior: 'smooth' }); }; return el('label', {}, n, el('span', {}, t)); }))); r.querySelector('input').value = v[i]?.nome || ''; return r; }), el('p', { class: 'chi' }, 'Comincia il primo della lista: di solito il più giovane.'));
+  mostraLivello();
 }
 $('iscrizione').onsubmit = (e) => {
   e.preventDefault(); const posti = leggiPosti(); memoria.scrivi('albergoPosti', posti);
   const chi = posti.map((q, i) => ({ nome: q.nome || `${NOME_AUTO} ${COLORI[i].nome}`, colore: i, cpu: q.tipo === 'cpu', usa: q.tipo !== 'vuoto' })).filter((q) => q.usa);
   if (chi.length < 2) { avviso('Servono almeno due giocatori'); return; }
-  suona('si'); avvia(nuovoStato(chi, { giri: +document.querySelector('[name=durata]:checked').value }));
+  suona('si'); avvia(nuovoStato(chi, { giri: +document.querySelector('[name=durata]:checked').value, livello: livelloScelto() }));
 };
 $('b-continua').onclick = async () => { const s = salvata(); if (s) { suona('si'); tieniPosti(); await cambia(s.tabellone || 'mondi'); avvia(s); } };
 

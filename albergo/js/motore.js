@@ -2,8 +2,8 @@
 // io.scegli(giocatore, domanda) restituisce la scelta; io.evento(tipo, dati) mostra cosa è successo.
 import { MONDI, tavola, CASELLE, N, LINEA_BANCA, LINEA_COMUNE, PAGA_BANCA, FACCE, soldiIniziali, confinanti, casellePerMondo } from './dati.js';
 
-export const nuovoStato = (giocatori, { giri = 0, primo = 0 } = {}) => ({
-  v: 2, tabellone: tavola.nome, giri, giro: 1, primo, turno: primo, fine: false, vincitore: null, senzaBanca: false, inizio: giocatori.length,
+export const nuovoStato = (giocatori, { giri = 0, primo = 0, livello = 'normale' } = {}) => ({
+  v: 2, tabellone: tavola.nome, livello, giri, giro: 1, primo, turno: primo, fine: false, vincitore: null, senzaBanca: false, inizio: giocatori.length,
   giocatori: giocatori.map((g) => ({ nome: g.nome, colore: g.colore, cpu: !!g.cpu, soldi: soldiIniziali(giocatori.length), casella: -1, fuori: false })),
   mondi: Object.fromEntries(Object.keys(MONDI).map((id) => [id, { di: null, edifici: 0, parco: false }])),
   ingressi: {}, // casella -> mondo
@@ -217,7 +217,7 @@ export class Partita {
   }
 }
 
-// ---- Il giocatore guidato dal computer
+// ---- Il giocatore guidato dal computer, livello normale (gli altri sono in computer.js)
 export function sceltaComputer(partita, p, d, caso = Math.random) {
   const s = partita.s, g = s.giocatori[p];
   const resa = (id) => MONDI[id].notte[Math.min(partita.stelle(id), MONDI[id].notte.length - 1)];

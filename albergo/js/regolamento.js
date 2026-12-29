@@ -33,6 +33,8 @@ ${c('F', 'Partenza', 'Non succede niente. Ti godi il panorama.')}
 <p>Chi resta senza soldi e senza terreni esce dal gioco. Se avete cominciato in 3 o in 4 e restate in due, la banca smette di dare soldi.</p>
 <h3>Partita breve</h3>
 <p>È una regola nostra: dopo 12 giri di tavolo vince chi ha di più, contando soldi, terreni, edifici, parchi e ingressi al prezzo pieno.</p>
+<h3>Giocare contro il computer</h3>
+<p>Nel menu scegli quanto è bravo: facile, normale o difficile. Il computer non bara mai: ha gli stessi dadi e gli stessi prezzi. Quello facile spende tutto e si dimentica gli ingressi. Quello difficile mette da parte i soldi per le notti e sceglie bene dove costruire.</p>
 <h3>Comandi</h3>
 <p>Trascina per girare intorno all'isola, usa la rotella per avvicinarti. Tocca un mondo per vedere i suoi prezzi. Tocca un animale per conoscerlo: riesci a scoprirli tutti? Se il gioco va a scatti, spegni Grafica alta. Invio o spazio premono il pulsante rosso. La partita si salva da sola a ogni turno, su questo computer.</p>
 <h3>Visitare l'isola</h3>

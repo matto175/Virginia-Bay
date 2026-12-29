@@ -31,6 +31,7 @@ body:not(.in-menu) #menu { display: none; }
 .sceglie input, #durata input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .sceglie span, #durata span { display: block; text-align: center; padding: 7px 4px; border-radius: 9px; font-size: 15px; background: var(--mare3); }
 .sceglie :checked + span, #durata :checked + span { background: var(--oro); color: var(--notte); }
+#livello { scroll-margin-bottom: 170px; border: 0; padding: 0; margin: 8px 0 0; } #livello legend { padding: 0 0 6px; } #livello span { padding: 9px 4px; }
 #durata { border: 0; padding: 0; margin: 8px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 #durata legend { padding: 0 0 6px; }
 #durata span { padding: 11px 6px; }
@@ -132,7 +133,7 @@ tr.ora td { background: #ffe9a3; font-weight: 900; }
 
 #attesa { position: fixed; right: 0; left: min(480px, 100%); top: 48%; text-align: center; font-size: 22px; pointer-events: none; }
 @media (max-width: 820px) {
-  #menu { background: color-mix(in srgb, var(--mare) 93%, transparent); width: 100%; padding: 18px 18px 30px; }
+  #menu { background: color-mix(in srgb, var(--mare) 93%, transparent); width: 100%; padding: 18px 18px 0; }
   #barra { flex-direction: column; inset: 6px 6px auto; }
   #barra nav button { min-height: 44px; font-size: 14px; padding: 4px 9px; }
   .g { min-width: 0; padding: 4px 10px; } .g strong { font-size: 18px; } .g.attivo { transform: none; margin: 0; outline: 3px solid var(--notte); }
