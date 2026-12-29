@@ -18,4 +18,5 @@ const SUONI = {
   crollo: () => nota(200, 0, 0.8, 'sawtooth', 0.08, 40),
   festa: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => nota(f, i * 0.13, 0.4, 'triangle', 0.14)),
 };
-export function suona(nome) { if (!acceso) return; try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); SUONI[nome](); } catch { /* senza audio si gioca lo stesso */ } }
+export function contesto() { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+export function suona(nome) { if (!acceso) return; try { contesto(); SUONI[nome](); } catch { /* senza audio si gioca lo stesso */ } }

@@ -84,4 +84,9 @@ await prova("Alberg's Bay: stesse caselle e stessi prezzi, luoghi diversi", asyn
   for (let k = 0; k < 300; k++) { const st = nuovoStato(nomi(4), { giri: 12 }), p = new Partita(st, { scegli: async (q, d) => sceltaComputer(p, q, d), evento: async () => {} }); await p.gioca(); assert(st.fine && st.tabellone === 'bay'); }
   scegliTabellone('mondi');
 });
+await prova('musiche: battute intere, un accordo per battuta, una per ogni luogo', async () => {
+  const { BRANI, leggiNote, accordo, parte } = await import('../js/musica.js');
+  for (const t in TABELLONI) for (const id in TABELLONI[t].mondi) assert(BRANI[id], 'manca la musica di ' + id);
+  for (const [id, b] of Object.entries(BRANI)) for (const q of new Set(b.forma)) { const l = leggiNote(b[q]), c = b[q.toLowerCase()].split(' '); assert.equal(l.length, c.length, `${id} ${q}: accordi`); l.forEach((x, i) => { assert.equal(x.reduce((a, [, d]) => a + d, 0), b.m, `${id} ${q} battuta ${i + 1}`); for (const [n] of x) assert(n === null || (n >= 59 && n <= 92), id); assert(accordo(c[i]).r >= 36); }); assert(parte(b, q).note.every((n) => n.every((v) => typeof v === 'string' || Number.isFinite(v)))); }
+});
 console.log(ok, 'prove passate');

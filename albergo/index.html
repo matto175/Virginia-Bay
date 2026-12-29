@@ -24,7 +24,9 @@
     <button id="b-regole">Regole</button>
     <button id="b-veloce" aria-pressed="false" title="Animazioni più veloci">Veloce</button>
     <button id="b-grafica" aria-pressed="true" title="Grafica alta: ombre, bagliori e più erba. Spegnila se il gioco va a scatti">Grafica</button>
-    <button id="b-suono" aria-pressed="true">Suoni</button>
+    <button id="b-suono" aria-pressed="true" title="Dado, macchine, campanelli">Suoni</button>
+    <button id="b-musica" aria-pressed="true" title="Una musica per ogni luogo">Musica</button>
+    <button id="b-salva" title="Metti da parte la partita e riprendila quando vuoi">Salva</button>
     <button id="b-esci">Menu</button>
   </nav>
 </header>
@@ -37,14 +39,14 @@
 <main id="menu">
   <h1 id="titolo">Albergo</h1>
   <form id="iscrizione">
-    <fieldset id="tavole-scelta"><legend>Scegli il tabellone</legend><div id="tavole"></div></fieldset>
+    <fieldset id="tavole-scelta"><legend>Scegli il tabellone</legend><button type="button" id="b-musica2" aria-pressed="true" title="Una musica per ogni luogo">Musica</button><div id="tavole"></div></fieldset>
     <div id="posti"></div>
     <fieldset id="livello" hidden><legend>Quanto è bravo il computer</legend><div id="livelli" class="sceglie"></div></fieldset>
     <fieldset id="durata"><legend>Quanto dura</legend>
       <label><input type="radio" name="durata" id="d-breve" value="12"><span>Breve, 12 giri</span></label>
       <label><input type="radio" name="durata" id="d-intera" value="0" checked><span>Intera, fino all'ultimo</span></label>
     </fieldset>
-    <div class="fila"><button class="grande" id="b-gioca">Gioca</button><button type="button" id="b-continua" hidden>Continua la partita</button><button type="button" id="b-esplora">Visita l'isola</button><button type="button" id="b-regole2">Come si gioca</button></div>
+    <div class="fila"><button class="grande" id="b-gioca">Gioca</button><button type="button" id="b-continua" hidden>Continua la partita</button><button type="button" id="b-salvate" hidden>Partite salvate</button><button type="button" id="b-esplora">Visita l'isola</button><button type="button" id="b-regole2">Come si gioca</button></div>
   </form>
 </main>
 

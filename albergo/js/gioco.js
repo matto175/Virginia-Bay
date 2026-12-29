@@ -9,6 +9,7 @@ import { PASSO, CENTRO, FONTANA } from './tavola.js';
 import { piazzaDi } from './modelli.js';
 import { pianta, poligono } from './piante.js';
 import { suona, suono } from './suoni.js';
+import { musica } from './musica.js';
 import { ICONE, TINTE } from './icone.js';
 import { regolamento } from './regolamento.js';
 
@@ -16,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 let COLORI = TABELLONI.mondi.auto, nomiAnimali = new Set();
 const soldi = (n) => n.toLocaleString('it-IT', { useGrouping: 'always' });
 const el = (tag, attr = {}, ...figli) => { const e = document.createElement(tag); for (const k in attr) k.startsWith('on') ? (e[k] = attr[k]) : k === 'style' ? (e.style.cssText = attr[k]) : e.setAttribute(k, attr[k]); e.append(...figli.filter((f) => f != null)); return e; };
-const memoria = { leggi(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, scrivi(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* navigazione privata */ } } };
+const memoria = { leggi(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, scrivi(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* navigazione privata o memoria piena */ } } };
 
 // il tabellone scelto: nome, colori della pagina e delle auto
 function vesti(nome, edizione) { scegliTabellone(nome, edizione); const t = TABELLONI[tavola.nome]; COLORI = t.auto; document.body.classList.toggle('bay', tavola.nome === 'bay'); $('titolo').replaceChildren(...(tavola.nome === 'bay' ? [...t.titolo].map((l, i) => el('span', { class: 'l' + (i % 4) }, l)) : [t.titolo])); $('titolo').setAttribute('aria-label', t.titolo); }
@@ -83,7 +84,7 @@ const DOMANDE = {
 
 // ---------- quello che succede
 const EVENTI = {
-  salva: () => { memoria.scrivi('albergoPartita', partita.s); },
+  salva: () => { if (!memoria.scrivi('albergoPartita', partita.s) && !avvisato) { avvisato = true; avviso('Questo browser non riesce a salvare: la partita vale finché la pagina resta aperta', null, 6000); } },
   turno: async ({ p }) => { scena.turno = p; aggiorna(); scena.tutto(); avviso(`Tocca a ${G(p).nome}`, p); await pausa(900); },
   dado: async ({ p, n }) => { let d = document.querySelector('#pannello .dado'); if (!d || d.querySelector('.permesso')) d = dado(); mostra(p, `${G(p).nome} tira il dado…`, '', [], d); await d.lancia(n); mostra(p, `È uscito ${n}!`, n === 6 ? 'Con il 6, dopo, giochi ancora.' : '', [], d); await pausa(650); },
   ancora: ({ p }) => { avviso('Hai fatto 6: giochi ancora!', p); return pausa(1100); },
@@ -106,7 +107,7 @@ const EVENTI = {
   venduto: async ({ p, a, id, offerta }) => { aggiorna(); suona('soldi'); scena.padrone(id, partita.s.mondi[id], partita.s); await racconta(a, `Venduto! Adesso è di ${G(a).nome}`, `${G(p).nome} riceve ${soldi(offerta)}.`); },
   demolito: async ({ p, id }) => { suona('crollo'); await scena.crolla(id); scena.padrone(id, partita.s.mondi[id]); await racconta(p, 'Nessuno ha fatto offerte', `Il terreno ${mondo(id).dove} torna in vendita.`); },
   niente: async ({ p, tipo, perche }) => racconta(p, NOMI_TIPO[tipo], perche),
-  fine: async ({ vincitore }) => { memoria.scrivi('albergoPartita', null); aggiorna(); $('pannello').hidden = true; scena.tutto(); suona('festa'); avviso(`Ha vinto ${G(vincitore).nome}!`, vincitore, 6000); for (let i = 0; i < 4; i++) scena.coriandoli(scena.punto(i * 8 + 4, 0), 160); await pausa(2600);
+  fine: async ({ vincitore }) => { memoria.scrivi('albergoPartita', null); memoria.scrivi('albergoPartitaId', null); aggiorna(); $('pannello').hidden = true; scena.tutto(); suona('festa'); avviso(`Ha vinto ${G(vincitore).nome}!`, vincitore, 6000); for (let i = 0; i < 4; i++) scena.coriandoli(scena.punto(i * 8 + 4, 0), 160); await pausa(2600);
     const ordine = partita.s.giocatori.map((g, p) => p).sort((a, b) => (b === vincitore) - (a === vincitore) || partita.patrimonio(b) - partita.patrimonio(a));
     foglio(el('h2', {}, `Ha vinto ${G(vincitore).nome}!`), el('p', {}, partita.s.giri ? 'La partita breve la vince chi ha di più, contando soldi, terreni e alberghi.' : 'È il proprietario di alberghi più bravo di tutta l\'isola.'), el('div', { class: 'finale' }, ...ordine.map((p) => el('div', { style: tinta(p) }, el('span', {}, G(p).nome), el('span', {}, G(p).fuori ? 'Bancarotta' : soldi(partita.patrimonio(p)))))), el('div', { class: 'fila' }, el('button', { onclick: () => { $('foglio').close(); alMenu(); } }, 'Un\'altra partita'))); },
 };
@@ -135,12 +136,48 @@ const tieniPosti = () => memoria.scrivi('albergoPosti', leggiPosti());
 function alMenu() {
   if (tavola.edizione !== EDIZIONE) return void cambia(tavola.nome).then(alMenu); // dopo una partita con i prezzi di prima
   nomiAnimali = daScoprire();
-  viva++; salta = null; $('pannello').hidden = true; $('barra').hidden = true; $('avviso').classList.remove('su'); document.body.classList.add('in-menu'); $('b-continua').hidden = !salvata();
+  viva++; salta = null; $('pannello').hidden = true; $('barra').hidden = true; $('avviso').classList.remove('su'); document.body.classList.add('in-menu'); $('b-continua').hidden = !salvata(); $('b-salvate').hidden = !salvate().length;
   // sullo sfondo, l'isola con tutti gli alberghi
   const st = nuovoStato([0, 1, 2, 3].map((c) => ({ nome: '', colore: c }))); let q = 0; for (const id in MONDI) st.mondi[id] = { di: q++ % 4, edifici: MONDI[id].edifici.length, parco: true }; st.ingressi = {}; for (const id in MONDI) { const c = casellePerMondo(id).filter((x) => !(x in st.ingressi)); st.ingressi[c[Math.floor(c.length / 2)]] = id; } st.giocatori.forEach((g, i) => (g.casella = [3, 9, 18, 28][i]));
   scena.evidenzia([]); scena.prepara(st, COLORI.map((c) => c.c)); scena.azzera(); scena.vetrina = true; scena.misura(); const largo = innerWidth > 820; Object.assign(scena.meta, { x: largo ? -9 : 0, y: 0, z: 1, d: scena.lontano * (largo ? 0.92 : 1), e: 0.6 });
 }
 const salvata = () => { const s = memoria.leggi('albergoPartita'); return s && s.v === 2 && !s.fine && s.giocatori?.length > 1 ? s : null; };
+// ---------- partite salvate
+// La partita in corso si salva da sola a ogni turno (albergoPartita). Qui stanno quelle messe da parte: [{ n, partita, nome, quando, stato }]
+const QUANTE = 12; let avvisato = false;
+const buona = (s) => s && s.v === 2 && s.giocatori?.length > 1 && s.mondi;
+const salvate = () => { const l = memoria.leggi('albergoSalvate'); return Array.isArray(l) ? l.filter((q) => buona(q?.stato)) : []; };
+const partitaId = () => { let n = memoria.leggi('albergoPartitaId'); if (!n) memoria.scrivi('albergoPartitaId', (n = Date.now())); return n; };
+const nomeSolito = (s) => s.giocatori.map((g) => g.nome).join(', ').slice(0, 60);
+const data = (n) => new Date(n).toLocaleString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+// stessa partita e stesso nome: si aggiorna la riga di prima, senza riempire l'elenco di copie. Con il massimo raggiunto non cancella nulla: dice "piena"
+function mettiDaParte(nome) {
+  const s = salvata(); if (!s) return 'vuota'; const id = partitaId(), l = salvate(), i = l.findIndex((q) => q.partita === id && q.nome === nome), riga = { n: Date.now(), partita: id, nome, quando: Date.now(), stato: s };
+  if (i >= 0) l.splice(i, 1); else if (l.length >= QUANTE) return 'piena'; return memoria.scrivi('albergoSalvate', [riga, ...l]) ? 'fatto' : 'no';
+}
+// prima di cominciare o riprendere un'altra partita, quella in corso va nell'elenco, se non c'è già uguale
+function nonPerdere() { const s = salvata(); if (!s || s.giocatori.every((g) => g.casella < 0)) return 'fatto'; const id = partitaId(), testo = JSON.stringify(s); if (salvate().some((q) => q.partita === id && JSON.stringify(q.stato) === testo)) return 'fatto'; return mettiDaParte(`${nomeSolito(s)} (in sospeso)`); }
+const PERCHE = { piena: `L'elenco è pieno: ci stanno ${QUANTE} partite. Cancellane una e riprova.`, no: 'Questo browser non riesce a salvare. Succede nella navigazione privata o quando la memoria è piena.', vuota: 'Non c\'è ancora niente da salvare: aspetta l\'inizio del turno.' };
+async function riprendiSalvata(q) {
+  const esito = nonPerdere(); if (esito !== 'fatto') { avviso(PERCHE[esito], null, 5000); return elencoSalvate(PERCHE[esito]); }
+  const s = structuredClone(q.stato); $('foglio').close(); suona('si'); if (document.body.classList.contains('in-menu')) tieniPosti(); memoria.scrivi('albergoPartitaId', q.partita); memoria.scrivi('albergoPartita', s); await cambia(s.tabellone || 'mondi', s.edizione || 1); avvia(s);
+}
+function elencoSalvate(detto = '') {
+  const inGioco = !document.body.classList.contains('in-menu') && partita && !partita.s.fine, l = salvate(), pezzi = [el('h2', {}, inGioco ? 'Salva la partita' : 'Partite salvate')];
+  if (inGioco) {
+    const n = el('input', { type: 'text', id: 'nome-salvataggio', maxlength: 60, autocomplete: 'off' }); n.value = l.find((q) => q.partita === partitaId())?.nome || nomeSolito(partita.s);
+    const f = el('form', { class: 'nuovo-salvataggio' }, el('label', {}, 'Come la chiami?', n), el('button', { class: 'grande' }, 'Salva adesso'));
+    f.onsubmit = (e) => { e.preventDefault(); const r = mettiDaParte(n.value.trim() || nomeSolito(partita.s)); if (r === 'fatto') suona('soldi'); elencoSalvate(r === 'fatto' ? 'Partita salvata.' : PERCHE[r]); };
+    pezzi.push(el('p', {}, 'La partita si salva anche da sola a ogni turno. Con un nome la metti da parte e puoi tornare a questo punto quando vuoi. Se usi lo stesso nome, aggiorni quella di prima. Riprende dall\'inizio del turno.'), f);
+  }
+  pezzi.push(el('p', { role: 'status' }, el('b', {}, detto)));
+  if (l.length) pezzi.push(el('ul', { class: 'partite' }, ...l.map((q) => {
+    const s = q.stato, cancella = el('button', { 'aria-label': `Cancella ${q.nome}` }, 'Cancella'); let sicuro = false;
+    cancella.onclick = () => { if (!sicuro) { sicuro = true; cancella.textContent = 'Cancello davvero?'; return; } memoria.scrivi('albergoSalvate', salvate().filter((x) => x.n !== q.n)); $('b-salvate').hidden = !salvate().length; elencoSalvate('Partita cancellata.'); };
+    return el('li', {}, el('div', {}, el('b', {}, q.nome), el('small', {}, `${TABELLONI[s.tabellone || 'mondi'].nome}, ${data(q.quando)}`), el('small', {}, s.giocatori.map((g) => `${g.nome} ${g.fuori ? 'in garage' : soldi(g.soldi)}`).join(', '))), el('button', { class: 'grande', onclick: () => riprendiSalvata(q) }, 'Riprendi'), cancella);
+  }))); else if (!inGioco) pezzi.push(el('p', {}, 'Non ci sono partite salvate.'));
+  pezzi.push(el('p', {}, 'Le partite restano in questo browser, su questo dispositivo.')); foglio(...pezzi);
+}
 const macchinina = (c) => { const d = el('div'); d.innerHTML = `<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M3 20l2-7 12-3 8-5h12l7 6 11 3 3 6-2 3H5z" fill="${c}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M22 11l5-4h8l5 4z" fill="#bfe0f2"/><circle cx="16" cy="23" r="5.500" fill="#17171c" stroke="#fff" stroke-width="2"/><circle cx="46" cy="23" r="5.500" fill="#17171c" stroke="#fff" stroke-width="2"/></svg>`; return d.firstChild; };
 const livelloScelto = () => document.querySelector('[name=livello]:checked')?.value || 'normale';
 // la scelta del livello serve solo se gioca almeno un computer
@@ -156,6 +193,7 @@ $('iscrizione').onsubmit = (e) => {
   e.preventDefault(); const posti = leggiPosti(); memoria.scrivi('albergoPosti', posti);
   const chi = posti.map((q, i) => ({ nome: q.nome || `${NOME_AUTO} ${COLORI[i].nome}`, colore: i, cpu: q.tipo === 'cpu', usa: q.tipo !== 'vuoto' })).filter((q) => q.usa);
   if (chi.length < 2) { avviso('Servono almeno due giocatori'); return; }
+  const esito = nonPerdere(); if (esito === 'piena') return elencoSalvate(PERCHE.piena); memoria.scrivi('albergoPartitaId', Date.now()); // la partita di prima non si perde
   suona('si'); avvia(nuovoStato(chi, { giri: +document.querySelector('[name=durata]:checked').value, livello: livelloScelto() }));
 };
 $('b-continua').onclick = async () => { const s = salvata(); if (s) { suona('si'); tieniPosti(); await cambia(s.tabellone || 'mondi', s.edizione || 1); avvia(s); } };
@@ -232,7 +270,15 @@ $('b-grafica').onclick = () => { const alta = !scena.alta; scena.automatica = fa
 let tempoAnimale; const viaAnimale = () => { $('animale').hidden = true; };
 const schedaAnimale = (chi) => { const [nome, testo] = CURIOSITA[chi], visti = new Set((memoria.leggi('albergoAnimali') || []).filter((n) => nomiAnimali.has(n))), nuovo = !visti.has(nome); visti.add(nome); memoria.scrivi('albergoAnimali', [...visti]); const el = $('animale'); el.querySelector('b').textContent = nome; el.querySelector('p').textContent = testo; el.querySelector('small').textContent = visti.size === nomiAnimali.size ? 'Li hai scoperti tutti!' : `${nuovo ? 'Nuovo! ' : ''}Animali scoperti: ${visti.size} di ${nomiAnimali.size}`; el.hidden = false; suona(nuovo ? 'si' : 'campanello'); clearTimeout(tempoAnimale); tempoAnimale = setTimeout(viaAnimale, 11000); };
 $('animale').querySelector('button').onclick = viaAnimale;
-$('b-suono').onclick = (e) => { suono.accendi(!suono.attivo()); e.currentTarget.setAttribute('aria-pressed', suono.attivo()); };
+$('b-suono').onclick = () => { suono.accendi(!suono.attivo()); memoria.scrivi('albergoSuoni', suono.attivo()); $('b-suono').setAttribute('aria-pressed', suono.attivo()); };
+suono.accendi(memoria.leggi('albergoSuoni') !== false); $('b-suono').setAttribute('aria-pressed', suono.attivo());
+// musica: nel menu quella dell'isola, in gioco quella del luogo dove si trova la macchina di turno, a piedi quella del luogo visitato
+const tastiMusica = () => ['b-musica', 'b-musica2'].forEach((b) => $(b).setAttribute('aria-pressed', musica.attiva()));
+$('b-musica').onclick = $('b-musica2').onclick = () => { musica.accendi(!musica.attiva()); memoria.scrivi('albergoMusica', musica.attiva()); tastiMusica(); };
+musica.accendi(memoria.leggi('albergoMusica') !== false); tastiMusica();
+musica.segui(() => { if (scena?.visita) return [MONDI[qui.id] ? qui.id : musica.brano() || 'isola', true]; if (!partita || document.body.classList.contains('in-menu')) return ['isola', musica.brano() !== 'isola']; const c = CASELLE[partita.s.giocatori[partita.s.turno]?.casella]; return [c?.fuori || c?.dentro || 'isola', false]; });
+for (const e of ['pointerup', 'keydown']) addEventListener(e, () => musica.avvia(), { once: true }); // i browser fanno partire l'audio solo dopo un tocco
+$('b-salva').onclick = $('b-salvate').onclick = () => elencoSalvate();
 $('pannello').addEventListener('click', (e) => { if (!e.target.closest('button')) salta?.(); });
 addEventListener('keydown', (e) => { if (scena?.visita) return; if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, input, dialog') && !document.body.classList.contains('in-menu') && !$('foglio').open) { e.preventDefault(); const b = document.querySelector('#pannello .grande'); b ? b.click() : salta?.(); } });
 if (scena) { const scelta = memoria.leggi('albergoGrafica'); scena.automatica = scelta === null; scena.suGrafica = (alta) => $('b-grafica').setAttribute('aria-pressed', alta); grafica(scelta ?? true); scena.suAnimale = schedaAnimale; scena.suVisita = targhetta; scena.suMondo = (id) => { if (scena.visita) vaiA(id, true); else if (!scena.vetrina) atto(id); }; scena.suDisco = (c) => { if (!scena.vetrina && !scena.visita) avviso(`${NOMI_TIPO[CASELLE[c].tipo]}${confinanti(c).length ? ': ' + confinanti(c).map((id) => mondo(id).nome).join(' e ') : ''}`); }; disegnaTavole(); disegnaPosti(); alMenu(); document.fonts?.ready.then(() => { for (const id in scena.etichette) delete scena.etichette[id].userData.c; if (scena.vetrina) alMenu(); }); }
