@@ -256,7 +256,7 @@ export class Branco {
       this.lista.push({ m, u: m.userData.u, nome, id, casa: c, raggio, nota, giro: m.rotation.y, passo: 0, fase: 0, capo: 0, capoV: 0, guarda: 0, attesa: 1 + (this.lista.length % 5), meta: null, v: (PASSO[nome] || 0.32) * (0.85 + (this.lista.length % 4) * 0.1), r: 0.55 * sc });
     }
   }
-  libero(p, id, r) { return this.scena.ostacoli.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.r + r); }
+  libero(p, id, r) { return this.scena.ingombro(p) > r && this.scena.ostacoli.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.r + r); }
   tratto(a, b, id, r) { for (let i = 1; i <= 8; i++) { const p = a.clone().lerp(b, i / 8); if (!this.scena.dentroMondo(p, id) || !this.libero(p, id, r)) return false; } return true; }
   muovi(t) {
     const dt = Math.min(0.06, Math.max(0, t - this.prima)); this.prima = t;

@@ -13,11 +13,11 @@ const PRIMO = {
   egitto:   { nome: 'Egitto', dove: 'in Egitto',        albergo: 'Palazzo del Faraone',    colore: '#e0a32e', terreno: 1500, edifici: [2400, 1000, 500], parco: 1000, ingresso: 100, notte: [100, 100, 200, 300],
               pezzi: ['Palazzo del Faraone', 'Casa della Regina', 'Casa dei Gatti'], parcoNome: "l'oasi dei cammelli" },
   sicilia:  { nome: 'Sicilia', dove: 'in Sicilia',       albergo: 'Villa dei Limoni',       colore: '#e2c21f', terreno: 2500, edifici: [3600, 2600, 1800, 1800], parco: 3000, ingresso: 200, notte: [150, 300, 300, 450, 600],
-              pezzi: ['Villa dei Limoni', 'Casa delle Arance', 'Casa del Mare', 'Casa della Zagara'], parcoNome: 'il teatro dei pupi' },
+              pezzi: ['Villa dei Limoni', 'Casa delle Arance', 'Casa del Mare', "Casa dei Fichi d'India"], parcoNome: 'il teatro dei pupi' },
   massa:    { nome: 'Massa Martana', dove: 'a Massa Martana', albergo: 'Locanda delle Mura',     colore: '#7fa650', terreno: 3000, edifici: [3300, 2200, 1800, 1800, 1800], parco: 4000, ingresso: 250, notte: [150, 300, 300, 300, 450, 750],
-              pezzi: ['Locanda delle Mura', 'Casa del Fornaio', "Casa dell'Olivo", 'Casa del Pozzo', 'Casa della Quercia'], parcoNome: 'il presepe di ghiaccio' },
+              pezzi: ['Locanda delle Mura', 'Casa del Fornaio', "Casa dell'Olivo", 'Casa del Mulino', 'Casa della Fontana'], parcoNome: 'il presepe di ghiaccio' },
   venezia:  { nome: 'Venezia', dove: 'a Venezia',       albergo: 'Palazzo delle Gondole',  colore: '#e27d9a', terreno: 2500, edifici: [3500, 2500, 2500, 1750, 1750], parco: 2500, ingresso: 200, notte: [200, 350, 500, 500, 650, 1000],
-              pezzi: ['Palazzo delle Gondole', 'Palazzo delle Maschere', 'Palazzo del Leone', 'Palazzo del Vetro', 'Palazzo della Laguna'], parcoNome: 'il molo delle gondole' },
+              pezzi: ['Palazzo delle Gondole', 'Palazzo delle Maschere', 'Palazzo del Leone', 'Palazzo del Vetro', 'Palazzo dei Merletti'], parcoNome: 'il molo delle gondole' },
 };
 for (const id in PRIMO) PRIMO[id].posto = id;
 
@@ -42,9 +42,9 @@ const SECONDO = {
   grecia:    su('maldive',  { nome: 'Grecia', dove: 'in Grecia', albergo: 'Terrazza delle Cupole Blu', colore: '#3f7fd6', pezzi: ['Terrazza delle Cupole', 'Casa della Cupola', 'Casa del Tramonto'], parcoNome: 'il tempio delle stelle' }),
   giappone:  su('cina',     { nome: 'Giappone', dove: 'in Giappone', albergo: 'Castello dei Ciliegi', colore: '#e0567e', pezzi: ['Castello dei Ciliegi', 'Locanda del Tè', 'Locanda delle Lanterne'], parcoNome: 'il laghetto delle carpe' }),
   marrakech: su('egitto',   { nome: 'Marrakech', dove: 'a Marrakech', albergo: 'Palazzo delle Mille Lampade', colore: '#e08a2e', pezzi: ['Palazzo delle Lampade', 'Casa delle Spezie', 'Casa della Cupola Blu'], parcoNome: 'il mercato delle spezie' }),
-  fiabe:     su('sicilia',  { nome: 'Regno delle Fiabe', dove: 'nel Regno delle Fiabe', albergo: "Castello dell'Arcobaleno", colore: '#b06ad6', pezzi: ["Castello dell'Arcobaleno", 'Casa Fungo', 'Casa di Marzapane', 'Casa della Nuvola'], parcoNome: 'la giostra delle tazze' }),
-  londra:    su('massa',    { nome: 'Londra', dove: 'a Londra', albergo: 'Hotel del Grande Orologio', colore: '#b8433a', pezzi: ['Hotel del Grande Orologio', 'Casa della Porta Rossa', 'Casa della Porta Verde', 'Casa della Porta Blu', 'Casa della Porta Gialla'], parcoNome: 'la grande ruota' }),
-  hawaii:    su('venezia',  { nome: 'Hawaii', dove: 'alle Hawaii', albergo: 'Villaggio Ibisco', colore: '#1fa88e', pezzi: ['Grande Capanna Ibisco', 'Capanna del Surf', 'Capanna delle Onde', 'Capanna del Vulcano', 'Capanna della Luna'], parcoNome: "l'onda dei surfisti" }),
+  fiabe:     su('sicilia',  { nome: 'Regno delle Fiabe', dove: 'nel Regno delle Fiabe', albergo: "Castello dell'Arcobaleno", colore: '#b06ad6', pezzi: ["Castello dell'Arcobaleno", 'Casa Fungo', 'Casa di Marzapane', 'Casa delle Fate'], parcoNome: 'la giostra delle tazze' }),
+  londra:    su('massa',    { nome: 'Londra', dove: 'a Londra', albergo: 'Hotel del Grande Orologio', colore: '#b8433a', pezzi: ['Hotel del Grande Orologio', 'Casa della Porta Rossa', 'Casa della Porta Verde', 'Casa dei Libri', 'Casa del Tè'], parcoNome: 'la grande ruota' }),
+  hawaii:    su('venezia',  { nome: 'Hawaii', dove: 'alle Hawaii', albergo: 'Villaggio Ibisco', colore: '#1fa88e', pezzi: ['Grande Capanna Ibisco', 'Capanna del Surf', 'Capanna delle Onde', 'Capanna del Vulcano', 'Capanna della Tartaruga'], parcoNome: "l'onda dei surfisti" }),
 };
 
 // I due tabelloni. MONDI e CASELLE contengono sempre quello scelto.

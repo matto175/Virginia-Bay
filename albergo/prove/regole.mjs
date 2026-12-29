@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { MONDI, TABELLONI, scegliTabellone, CASELLE, casellePerMondo, FACCE } from '../js/dati.js';
 import { Partita, nuovoStato, sceltaComputer } from '../js/motore.js';
-import { POSTI } from '../js/tavola.js';
+import { STRADA } from '../js/tavola.js';
+import { PIAZZE, tuttePiazze, poligono, distanza } from '../js/piante.js';
 import { decide } from '../js/computer.js';
 const nomi = (n) => Array.from({ length: n }, (_, i) => ({ nome: 'G' + i, colore: i, cpu: true }));
 const dadi = (lista) => () => { assert(lista.length, 'dadi finiti'); return lista.shift(); };
@@ -39,8 +40,13 @@ await prova('una partita salvata prima usa i valori vecchi', async () => { asser
 scegliTabellone('mondi');
 await prova('prezzi ed edifici come nel gioco da tavolo', async () => {
   const v = { parigi: [3500, 250, 12000, 5000, 1200, 4], lapponia: [2000, 150, 5000, 2000, 500, 3], maldive: [500, 100, 1800, 250, 600, 1], cina: [1000, 100, 5000, 250, 400, 3], egitto: [1500, 100, 3900, 1000, 300, 3], sicilia: [2500, 200, 9800, 3000, 600, 4], massa: [3000, 250, 10900, 4000, 750, 5], venezia: [2500, 200, 12000, 2500, 1000, 5] };
-  for (const t in TABELLONI) { scegliTabellone(t); for (const id in MONDI) { const m = MONDI[id]; assert.deepEqual([m.terreno, m.ingresso, m.edifici.reduce((a, b) => a + b), m.parco, m.notte.at(-1), m.edifici.length], v[m.posto], id); assert.equal(m.notte.length, m.edifici.length + 1); assert.equal(m.pezzi.length, m.edifici.length); assert(POSTI[m.posto].edifici.length >= m.edifici.length); } }
+  for (const t in TABELLONI) { scegliTabellone(t); for (const id in MONDI) { const m = MONDI[id]; assert.deepEqual([m.terreno, m.ingresso, m.edifici.reduce((a, b) => a + b), m.parco, m.notte.at(-1), m.edifici.length], v[m.posto], id); assert.equal(m.notte.length, m.edifici.length + 1); assert.equal(m.pezzi.length, m.edifici.length); assert(PIAZZE[m.posto].length >= m.edifici.length); } }
   scegliTabellone('mondi');
+});
+
+await prova('pianta: piazzole staccate fra loro e fuori dalla strada', async () => {
+  const l = tuttePiazze(), bordo = (q) => q.flatMap((a, i) => { const b = q[(i + 1) % q.length]; return [0, 0.25, 0.5, 0.75].map((t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); });
+  for (const [n, a] of l) { for (const [x, y] of STRADA) assert(distanza(x, y, a) > 61, n + ' è troppo vicina alla strada: ' + distanza(x, y, a)); for (const [o, b] of l) if (o !== n) for (const [x, y] of bordo(b)) assert(distanza(x, y, a) > 0.9, n + ' tocca ' + o); }
 });
 
 // Partite intere fra computer: arrivano in fondo? I soldi restano in ordine?

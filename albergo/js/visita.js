@@ -4,7 +4,9 @@ import { MONDI, tavola } from './dati.js';
 import { crea } from './kit.js';
 import * as M from './modelli.js';
 import { animale } from './animali.js';
-import { POSTI, FONTANA } from './tavola.js';
+import { FONTANA, PASSO } from './tavola.js';
+import { piazzaDi, DIREZIONE_ALA } from './modelli.js';
+import { pianta as misure } from './piante.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), stringi = THREE.MathUtils.clamp;
 const giro = (d) => { d = (d + Math.PI) % (Math.PI * 2); return (d < 0 ? d + Math.PI * 2 : d) - Math.PI; };
@@ -33,7 +35,8 @@ export class Visita {
   pareti() { // la pianta di ogni edificio, presa dalle sue pareti sotto l'altezza della porta
     const l = [], v = V(0, 0, 0);
     const pianta = (o, dati) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9, h = 0; for (const m of o.children) { if (!m.isMesh || m.userData.vetro) continue; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y > h) h = v.y; if (v.y < 0.7) { a = Math.min(a, v.x); b = Math.max(b, v.x); c = Math.min(c, v.z); d = Math.max(d, v.z); } } } const s = o.scale.x; l.push({ x: o.position.x, z: o.position.z, co: Math.cos(o.rotation.y), si: Math.sin(o.rotation.y), a: a * s, b: b * s, c: c * s, d: d * s, h: h * s, ...dati }); };
-    for (const id in this.s.pezzi) for (const o of this.s.pezzi[id]) if (!o.userData.segno) pianta(o, { id, i: o.userData.edificio ?? 'parco' });
+    for (const id in this.s.pezzi) for (const o of this.s.pezzi[id]) if (!o.userData.segno) { const i = o.userData.edificio ?? 'parco', q = i === 'parco' ? null : piazzaDi(id, i); if (q?.t !== 'b') { pianta(o, { id, i }); continue; } // palazzo ad angolo: il corpo con la porta e le due ali
+      const p = misure(q), c = p.cubito * PASSO, L = p.ala * PASSO, H = p.largo * PASSO; l.push({ x: o.position.x, z: o.position.z, co: Math.cos(p.g), si: Math.sin(p.g), a: -0.9, b: 0.9, c: -c, d: c + (id === 'maldive' ? 0.25 : 0), h: 2, id, i }); for (const a of DIREZIONE_ALA) { const g = p.g + a, r = L / 2 + c * 0.3256; l.push({ x: o.position.x + Math.cos(g) * r, z: o.position.z - Math.sin(g) * r, co: Math.cos(g), si: Math.sin(g), a: -L / 2, b: L / 2, c: -H / 2, d: H / 2, h: 1.8, id, i }); } }
     pianta(this.s.com, { id: 'comune' }); pianta(this.s.ban, { id: 'banca' }); return l;
   }
   // distanza da una pianta (negativa = dentro), con il punto portato nel suo sistema
@@ -63,10 +66,11 @@ export class Visita {
   dritto(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1); for (let i = 1; i <= n; i++) if (!this.libero(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false; return true; }
 
   // ---------- spostarsi
-  porta(id, i = 0) { const m = this.muri.find((q) => q.id === id && q.i === i); return this.s.davanti(POSTI[MONDI[id].posto].edifici[i], 0, m ? m.d + 0.4 : 1.5); }
+  centro(id, i = 0) { const p = misure(piazzaDi(id, i)); return this.s.luogo([p.x, p.y]); }
+  porta(id, i = 0) { const m = this.muri.find((q) => q.id === id && q.i === i); const q = piazzaDi(id, i), p = misure(q); return this.s.davanti(q, 0, m ? m.d + 0.4 - (p.d * PASSO) / 2 : 0.3); }
   vai(dove) {
     if (this.stanza) this.chiudi(); this.volo = false; this.salto++; let p, verso;
-    if (MONDI[dove]) { p = this.porta(dove); const c = this.s.luogo(POSTI[MONDI[dove].posto].edifici[0]), q = V(p.x - c.x, 0, p.z - c.z).normalize(); p.addScaledVector(q, 0.9); verso = c; }
+    if (MONDI[dove]) { p = this.porta(dove); const c = this.centro(dove), q = V(p.x - c.x, 0, p.z - c.z).normalize(); p.addScaledVector(q, 0.9); verso = c; }
     else { const o = { comune: this.s.com, banca: this.s.ban }[dove]; verso = o ? o.position.clone() : this.s.luogo(FONTANA); p = o ? V(o.position.x + Math.sin(o.rotation.y) * 2.1, 0, o.position.z + Math.cos(o.rotation.y) * 2.1) : V(verso.x, 0, verso.z + 2.6); }
     p = this.vicinoLibero(p); this.o.position.set(p.x, this.quota(p.x, p.z), p.z); this.yaw = this.o.rotation.y = Math.atan2(verso.x - p.x, verso.z - p.z); this.alto = 0.26; this.via = []; this.s.ombra();
   }
@@ -155,5 +159,5 @@ export class Visita {
   }
   sole(c) { const l = this.s.sole; l.position.set(-20 + c.x, 34 + c.y, 20 + c.z); l.target.position.copy(c); l.target.updateMatrixWorld(); }
   chiudi() { this.s.togli(this.stanza.g); this.stanza.tex.dispose(); this.stanza = null; this.sole(V(0, 0, 0)); }
-  esci() { if (!this.stanza) return; const { id, i } = this.stanza; this.chiudi(); const c = this.s.luogo(POSTI[MONDI[id].posto].edifici[i]), v = V(this.fuori.x - c.x, 0, this.fuori.z - c.z).normalize(), p = this.vicinoLibero(this.fuori.clone().addScaledVector(v, 0.7)); this.o.position.set(p.x, this.quota(p.x, p.z), p.z); this.yaw = Math.atan2(-v.x, -v.z); this.o.rotation.y = this.yaw + Math.PI; this.alto = 0.26; this.salto++; this.via = []; this.l = undefined; this.s.ombra(); }
+  esci() { if (!this.stanza) return; const { id, i } = this.stanza; this.chiudi(); const c = this.centro(id, i), v = V(this.fuori.x - c.x, 0, this.fuori.z - c.z).normalize(), p = this.vicinoLibero(this.fuori.clone().addScaledVector(v, 0.7)); this.o.position.set(p.x, this.quota(p.x, p.z), p.z); this.yaw = Math.atan2(-v.x, -v.z); this.o.rotation.y = this.yaw + Math.PI; this.alto = 0.26; this.salto++; this.via = []; this.l = undefined; this.s.ombra(); }
 }

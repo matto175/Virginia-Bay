@@ -1,6 +1,9 @@
 // I modellini: alberghi, parchi giochi, paesaggi, animali, pupazzi e automobili.
 // Ogni funzione disegna in un Kit con la facciata verso +z (la strada).
 import { crea } from './kit.js';
+import { TABELLONI, tavola } from './dati.js';
+import { PASSO } from './tavola.js';
+import { PIAZZE, PIAZZE_PRIMA, BANCA, COMUNE, PW, PH, pianta } from './piante.js';
 
 // ---------- pupazzi e animali
 export function pupazzo(k, { corpo = '#c8102e', capelli = '#5b3a1e', pelle = '#f2c29b', cappello = null, valigia = null, gonna = false } = {}) {
@@ -42,25 +45,25 @@ export const ombrellone = (k, x, z, c) => { k.cil('#fff', x, 0, z, 0.025, 0.7); 
 // ---------- edifici degli alberghi: [mondo](kit, indice, scala)
 export const merli = (k, w, d, y, c, p = 0.36) => { for (let x = -w / 2 + 0.1; x <= w / 2 - 0.05; x += p) for (const z of [-d / 2 + 0.06, d / 2 - 0.06]) k.box(c, x, y, z, 0.18, 0.16, 0.12); for (let z = -d / 2 + 0.3; z <= d / 2 - 0.2; z += p) for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) k.box(c, x, y, z, 0.12, 0.16, 0.18); };
 export const EDIFICI = {
-  parigi(k, i) {
-    const pr = !i, w = pr ? 2.7 : 1.7, d = pr ? 1.8 : 1.5, h = pr ? 2.5 : 1.7, r = pr ? 4 : 3, muro = ['#f3e6cd', '#f0dfc6', '#efe3d2', '#f2dccb'][i], tetto = '#5d6f86';
-    k.box('#d8c6a4', 0, 0, 0, w + 0.14, 0.14, d + 0.14); k.box(muro, 0, 0.1, 0, w, h, d); k.finestre(w, d, 0.16, h - 0.1, r, pr ? 6 : 4, { porta: 1, balcone: '#39424f' }); k.dentro(0, 0.12, 0, 0, 1, () => k.porta('#7a2436', d / 2));
+  parigi(k, i, W, D) {
+    const pr = !i, w = pr ? W - 0.75 : W - 0.35, d = pr ? D - 0.6 : D - 0.35, h = pr ? 2.5 : 1.7, r = pr ? 4 : 3, muro = ['#f3e6cd', '#f0dfc6', '#efe3d2', '#f2dccb'][i], tetto = '#5d6f86';
+    k.box('#d8c6a4', 0, 0, 0, w + 0.14, 0.14, d + 0.14); k.box(muro, 0, 0.1, 0, w, h, d); k.finestre(w, d, 0.16, h - 0.1, r, Math.round(w / 0.43), { porta: 1, balcone: '#39424f' }); k.dentro(0, 0.12, 0, 0, 1, () => k.porta('#7a2436', d / 2));
     k.box('#fff8ea', 0, h + 0.08, 0, w + 0.16, 0.09, d + 0.16);
     k.metti(crea.quadro, tetto, 0, h + 0.47, 0, (w + 0.06) / 1.414, 0.62, (d + 0.06) / 1.414, {}); k.box('#46566b', 0, h + 0.77, 0, w * 0.84, 0.06, d * 0.84);
-    for (let c = 0; c < (pr ? 4 : 2); c++) { const x = ((c + 0.5) / (pr ? 4 : 2) - 0.5) * w * 0.8; for (const s of [1, -1]) { k.box('#fff8ea', x, h + 0.2, s * d * 0.45, 0.26, 0.34, 0.16); k.box(0, x, h + 0.24, s * (d * 0.45 + 0.075), 0.16, 0.22, 0.03, { mat: 'luce' }); } }
-    if (pr) { for (const x of [-w / 2, w / 2]) { k.cil(muro, x, 0.1, d / 2, 0.36, h); k.cono(tetto, x, h + 0.1, d / 2, 0.46, 0.95); k.sfera('#e6b84a', x, h + 1.08, d / 2, 0.06); for (let j = 0; j < 4; j++) k.box(0, x, 0.4 + j * 0.6, d / 2 + 0.35, 0.16, 0.3, 0.03, { mat: 'luce' }); } insegna(k, 0, 0.95, d / 2 + 0.06, 1.2); }
+    for (let c = 0; c < (pr ? 4 : 3); c++) { const x = ((c + 0.5) / (pr ? 4 : 3) - 0.5) * w * 0.8; for (const s of [1, -1]) { k.box('#fff8ea', x, h + 0.2, s * d * 0.45, 0.26, 0.34, 0.16); k.box(0, x, h + 0.24, s * (d * 0.45 + 0.075), 0.16, 0.22, 0.03, { mat: 'luce' }); } }
+    if (pr) { for (const x of [-w / 2, w / 2]) { k.cil(muro, x, 0.1, d / 2, 0.36, h); k.cono(tetto, x, h + 0.1, d / 2, 0.46, 0.95); k.sfera('#e6b84a', x, h + 1.08, d / 2, 0.06); for (let j = 0; j < 4; j++) k.box(0, x, 0.4 + j * 0.6, d / 2 + 0.35, 0.16, 0.3, 0.03, { mat: 'luce' }); } insegna(k, 0, 0.95, d / 2 + 0.06, 1); }
     for (const x of [-0.5, 0.5]) k.box('#b5563c', x * w * 0.7, h + 0.8, 0, 0.16, 0.24, 0.3);
   },
-  lapponia(k, i) {
-    const pr = !i, w = pr ? 2.7 : 1.7, d = pr ? 1.9 : 1.4, h = pr ? 1.75 : 1, legno = '#a4683c';
+  lapponia(k, i, W, D) {
+    const pr = !i, w = W - 0.55, d = pr ? D - 0.85 : D - 0.6, h = pr ? 1.75 : 1, legno = '#a4683c';
     k.box('#8d8f98', 0, 0, 0, w + 0.1, 0.18, d + 0.1);
     for (let j = 0; j < h / 0.17; j++) for (const s of [-1, 1]) { k.cil(j % 2 ? legno : '#94592f', 0, 0.26 + j * 0.17 - w / 2 - 0.06, s * d / 2, 0.09, w + 0.12, { rz: Math.PI / 2, lati: 8 }); }
-    k.box(legno, 0, 0.18, 0, w - 0.04, h, d - 0.02); k.finestre(w, d + 0.16, 0.26, h - 0.05, pr ? 2 : 1, pr ? 4 : 3, { porta: 1, bordo: '#fff', imposte: '#c8332f' }); k.dentro(0, 0.18, 0, 0, 1, () => k.porta('#2f6b4f', d / 2 + 0.1));
+    k.box(legno, 0, 0.18, 0, w - 0.04, h, d - 0.02); k.finestre(w, d + 0.16, 0.26, h - 0.05, pr ? 2 : 1, Math.round(w / 0.62), { porta: 1, bordo: '#fff', imposte: '#c8332f' }); k.dentro(0, 0.18, 0, 0, 1, () => k.porta('#2f6b4f', d / 2 + 0.1));
     k.falda('#94592f', 0, h + 0.12, 0, w - 0.02, 1.02, d + 0.02); 
     const pend = Math.atan2(1.05, d / 2 + 0.1), lung = Math.hypot(1.05, d / 2 + 0.36);
     for (const s of [-1, 1]) { k.box('#7a4526', 0, h + 0.55, s * (d / 4 + 0.09), w + 0.5, 0.08, lung, { rx: s * pend }); k.box('#f8fcff', 0, h + 0.64, s * (d / 4 + 0.1), w + 0.42, 0.13, lung - 0.1, { rx: s * pend }); }
     k.box('#8d8f98', w * 0.28, h + 0.5, -0.25, 0.3, 1.05, 0.3); k.box('#f8fcff', w * 0.28, h + 1.55, -0.25, 0.36, 0.08, 0.36);
-    if (pr) { k.box('#7a4526', 0, 1.02, d / 2 + 0.32, w * 0.7, 0.07, 0.5); for (let x = -0.85; x <= 0.86; x += 0.21) k.box('#c98a55', x, 1.08, d / 2 + 0.54, 0.05, 0.24, 0.05); k.box('#c98a55', 0, 1.3, d / 2 + 0.54, w * 0.7, 0.05, 0.07); insegna(k, 0, 1.62, d / 2 + 0.14, 0.9); }
+    if (pr) { k.box('#7a4526', 0, 1.02, d / 2 + 0.32, w * 0.7, 0.07, 0.5); for (let x = -w * 0.33; x <= w * 0.335; x += 0.21) k.box('#c98a55', x, 1.08, d / 2 + 0.54, 0.05, 0.24, 0.05); k.box('#c98a55', 0, 1.3, d / 2 + 0.54, w * 0.7, 0.05, 0.07); insegna(k, 0, 1.62, d / 2 + 0.14, 0.9); }
     for (let x = -w / 2; x <= w / 2; x += 0.3) k.sfera(['#ff5a4a', '#ffd34a', '#59c1ff'][Math.round(x * 3 + 9) % 3], x, h + 0.12, d / 2 + 0.4, 0.045, { mat: 'lampada', lati: 6 });
   },
   maldive(k, i) {
@@ -75,23 +78,24 @@ export const EDIFICI = {
     k.box('#c99b62', 0, 0.26, r + 0.75, 0.55, 0.07, 0.9); if (pr) insegna(k, 0, 1.2, r + 0.1, 0.8);
     for (const x of [-0.5, 0.5]) k.sfera('#ffd98a', x, 0.62, r + 0.36, 0.07, { mat: 'lampada' });
   },
-  cina(k, i) {
-    const piani = i ? 2 : 4, w0 = i ? 1.5 : 2.1; let y = 0.22;
-    k.box('#d9d2c3', 0, 0, 0, w0 + 0.55, 0.22, w0 + 0.45);
+  cina(k, i) { // pagoda a sei lati
+    const piani = i ? 2 : 4, r0 = i ? 1.12 : 1.22, H = { lati: 6, ry: Math.PI / 6 }, lati = (f) => { for (let a = 0; a < 6; a++) k.dentro(0, 0, 0, (a * Math.PI) / 3, 1, () => f(a)); }; let y = 0.22;
+    k.cil('#d9d2c3', 0, 0, 0, 1.82, 0.1, H); k.cil('#e6dfd0', 0, 0.1, 0, r0 + 0.3, 0.12, H);
     for (let p = 0; p < piani; p++) {
-      const w = w0 - p * (i ? 0.4 : 0.36), h = p ? 0.58 : 0.78;
-      k.box('#c5352b', 0, y, 0, w, h, w); k.finestre(w, w, y + 0.02, h - 0.04, 1, i ? 3 : 4 - (p > 1), { porta: !p, bordo: '#e6b84a', w: 0.2 });
-      for (const a of [-1, 1]) for (const b of [-1, 1]) k.cil('#8f1f1a', a * w * 0.5, y, b * w * 0.5, 0.06, h, { lati: 8 });
-      if (!p) k.dentro(0, y, 0, 0, 1, () => k.porta('#3b1713', w / 2, 0.4, 0.55));
-      y += h; const t = w + 0.75; k.metti(crea.piramide, '#2f6f5e', 0, y + 0.17, 0, t / 1.414, 0.36, t / 1.414, {}); k.box('#e6b84a', 0, y - 0.03, 0, t - 0.04, 0.045, t - 0.04);
-      for (const a of [-1, 1]) for (const b of [-1, 1]) { k.cono('#e6b84a', a * t * 0.5, y - 0.02, b * t * 0.5, 0.055, 0.24, { rz: -a * 0.55, rx: b * 0.55, lati: 6 }); if (p < 2) lanterna(k, a * t * 0.46, y - 0.16, b * t * 0.46, 0.7); }
-      y += 0.27;
+      const r = r0 - p * (i ? 0.3 : 0.22), h = p ? 0.58 : 0.78, ap = r * 0.866, t = r + 0.5;
+      k.cil('#c5352b', 0, y, 0, r, h, H);
+      lati((a) => { if (!p && !a) return; for (const x of r > 0.9 ? [-0.24, 0.24] : [0]) { k.box('#e6b84a', x, y + 0.17, ap, 0.26, h * 0.5 + 0.07, 0.03); k.box(0, x, y + 0.2, ap + 0.012, 0.19, h * 0.5, 0.03, { mat: 'luce' }); } });
+      for (let a = 0; a < 6; a++) { const q = (a * Math.PI) / 3 + Math.PI / 6; k.cil('#8f1f1a', Math.sin(q) * r, y, Math.cos(q) * r, 0.055, h, { lati: 8 }); }
+      if (!p) k.dentro(0, y, 0, 0, 1, () => k.porta('#3b1713', ap, 0.4, 0.55));
+      y += h; k.cono('#2f6f5e', 0, y, 0, t, 0.42, H); k.cil('#e6b84a', 0, y - 0.03, 0, t - 0.02, 0.045, H);
+      for (let a = 0; a < 6; a++) k.dentro(0, 0, 0, (a * Math.PI) / 3 + Math.PI / 6, 1, () => { k.cono('#e6b84a', 0, y - 0.02, t, 0.055, 0.24, { rx: 0.7, lati: 6 }); if (p < 2 && a % 2) lanterna(k, 0, y - 0.16, t * 0.95, 0.7); });
+      y += 0.24;
     }
     k.cil('#e6b84a', 0, y, 0, 0.05, 0.6, { lati: 8 }); for (let j = 0; j < 3; j++) k.sfera('#e6b84a', 0, y + 0.12 + j * 0.17, 0, 0.12 - j * 0.03);
-    if (!i) insegna(k, 0, 0.86, w0 / 2 + 0.08, 0.8);
+    if (!i) insegna(k, 0, 0.86, r0 * 0.866 + 0.08, 0.8);
   },
-  egitto(k, i) {
-    const pr = !i, w = pr ? 2.7 : 1.6, d = pr ? 1.8 : 1.4, h = pr ? 1.7 : 1.15, s = '#ecc98a', t = '#1f8f9c';
+  egitto(k, i, W, D) {
+    const pr = !i, w = W - 0.3, d = pr ? D - 0.55 : D - 0.6, h = pr ? 1.7 : 1.15, s = '#ecc98a', t = '#1f8f9c';
     k.box('#d9b06a', 0, 0, 0, w + 0.2, 0.12, d + 0.2); k.box(s, 0, 0.12, 0, w, h, d); k.finestre(w, d, 0.24, h - 0.2, pr ? 2 : 1, pr ? 5 : 3, { porta: 1, arco: 1, bordo: t, w: 0.2, h: pr ? 0.3 : 0.4 });
     k.box(t, 0, h + 0.02, 0, w + 0.06, 0.08, d + 0.06); k.box('#c8432f', 0, h - 0.07, 0, w + 0.04, 0.05, d + 0.04); merli(k, w, d, h + 0.1, s);
     if (pr) {
@@ -99,32 +103,33 @@ export const EDIFICI = {
       k.dentro(0, 0.12, 0, 0, 1, () => k.porta('#7a4526', d / 2 + 0.06, 0.55, 0.85)); k.cupola('#e6b84a', 0, h + 0.1, -0.2, 0.62, { sy: 0.9 }); k.cil('#e6b84a', 0, h + 0.6, -0.2, 0.03, 0.35); insegna(k, 0, 1.32, d / 2 + 0.12, 0.66);
     } else { k.dentro(0, 0.12, 0, 0, 1, () => k.porta(t, d / 2)); for (const x of [-w * 0.42, w * 0.42]) { k.cil(s, x, 0.1, d / 2 + 0.25, 0.09, h - 0.05); k.cono('#57a05a', x, h - 0.05, d / 2 + 0.25, 0.17, 0.16, { rx: Math.PI }); } k.box(t, 0, h + 0.04, d / 2 + 0.2, w + 0.08, 0.09, 0.46); if (i === 1) k.cupola(t, 0, h + 0.1, 0, 0.42); }
   },
-  sicilia(k, i) {
-    const pr = !i, w = pr ? 2.6 : 1.6, d = pr ? 1.8 : 1.4, h = pr ? 1.75 : 1.2, muro = ['#ffd75e', '#ffb68a', '#fbf4e4', '#f7a9a0'][i], tetto = '#d06a43';
-    k.box('#e9dcc2', 0, 0, 0, w + 0.14, 0.12, d + 0.14); k.box(muro, 0, 0.1, 0, w, h, d); k.finestre(w, d, 0.18, h - 0.14, pr ? 2 : 1, pr ? 5 : 3, { porta: 1, arco: pr, h: pr ? 0.42 : 0.55, imposte: pr ? null : '#2f8f7f', balcone: '#fff' });
+  sicilia(k, i, W, D) {
+    const pr = !i, w = W - 0.3, d = D - 0.6, h = pr ? 1.75 : 1.2, muro = ['#ffd75e', '#ffb68a', '#fbf4e4', '#f7a9a0'][i], tetto = '#d06a43';
+    k.box('#e9dcc2', 0, 0, 0, w + 0.14, 0.12, d + 0.14); k.box(muro, 0, 0.1, 0, w, h, d); k.finestre(w, d, 0.18, h - 0.14, pr ? 2 : 1, Math.round(w / 0.52), { porta: 1, arco: pr, h: pr ? 0.42 : 0.55, imposte: pr ? null : '#2f8f7f', balcone: '#fff' });
     k.dentro(0, 0.1, 0, 0, 1, () => k.porta('#2f7f9e', d / 2)); k.box('#fff8ea', 0, h + 0.08, 0, w + 0.14, 0.08, d + 0.14);
     k.metti(crea.piramide, tetto, 0, h + 0.4, 0, (w + 0.2) / 1.414, 0.5, (d + 0.2) / 1.414, {});
     if (pr) { k.cil('#fff8ea', 0, h + 0.2, 0, 0.5, 0.5); k.cupola('#2f9e8f', 0, h + 0.7, 0, 0.52); k.cil('#e6b84a', 0, h + 1.2, 0, 0.03, 0.3); for (const x of [-1, 1]) { k.box(muro, x * w * 0.44, 0.1, d * 0.36, 0.5, h + 0.75, 0.5); k.metti(crea.piramide, tetto, x * w * 0.44, h + 1.02, d * 0.36, 0.43, 0.34, 0.43, {}); k.box(0, x * w * 0.44, h + 0.3, d * 0.36 + 0.25, 0.2, 0.32, 0.03, { mat: 'luce' }); } insegna(k, 0, 0.92, d / 2 + 0.08, 0.9); for (let x = -0.8; x < 0.9; x += 0.32) k.box(x * 10 % 2 > 0 ? '#2f7f9e' : '#fff', x, 0.13, d / 2 + 0.03, 0.2, 0.1, 0.02); }
     for (const x of [-w * 0.4, w * 0.4]) { k.cil('#c8643c', x, 0, d / 2 + 0.25, 0.1, 0.2, { su: 1.2 }); k.sfera('#4f9a45', x, 0.34, d / 2 + 0.25, 0.18); k.sfera('#ffe23a', x + 0.1, 0.36, d / 2 + 0.38, 0.05); k.sfera('#ffe23a', x - 0.08, 0.42, d / 2 + 0.37, 0.05); }
   },
-  massa(k, i) {
-    const pr = !i, w = pr ? 2.4 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 1.7 : 1.15, muro = ['#d6c3a0', '#cbb48d', '#dccbb0', '#d2b58f', '#c7bda6'][i], tetto = '#b9603c';
+  massa(k, i, W, D, fatto) {
+    if (!i && W) return k.dentro(-0.3, 0, 0, 0, 1, () => EDIFICI.massa(k, 0, 0, D - 0.5, W - 1.2));
+    const pr = !i, w = fatto || W - 0.35, d = fatto ? D : D - 0.5, h = pr ? 1.7 : 1.15, muro = ['#d6c3a0', '#cbb48d', '#dccbb0', '#d2b58f', '#c7bda6'][i], tetto = '#b9603c';
     k.box(muro, 0, 0, 0, w, h, d);
-    for (let j = 0; j < (pr ? 46 : 26); j++) { const a = Math.sin(j * 12.9) * 43758.5, u = a - Math.floor(a), b = Math.sin(j * 78.2) * 9631.3, v = b - Math.floor(b), s = j % 2 ? 1 : -1; k.box(['#bda780', '#e6d7b8', '#a99470'][j % 3], (u - 0.5) * (w - 0.3), 0.05 + v * (h - 0.2), s * d / 2, 0.2, 0.09, 0.025); }
-    k.finestre(w, d, 0.08, h - 0.06, pr ? 2 : 1, pr ? 4 : 3, { porta: 1, imposte: '#5d7f4a', bordo: '#efe4cb', w: 0.19 }); k.porta('#7a4526', d / 2); k.falda(muro, 0, h, 0, w, 0.52, d);
+    for (let j = 0; j < (pr ? 60 : 34); j++) { const a = Math.sin(j * 12.9) * 43758.5, u = a - Math.floor(a), b = Math.sin(j * 78.2) * 9631.3, v = b - Math.floor(b), s = j % 2 ? 1 : -1; k.box(['#bda780', '#e6d7b8', '#a99470'][j % 3], (u - 0.5) * (w - 0.3), 0.05 + v * (h - 0.2), s * d / 2, 0.2, 0.09, 0.025); }
+    k.finestre(w, d, 0.08, h - 0.06, pr ? 2 : 1, Math.round(w / 0.55), { porta: 1, imposte: '#5d7f4a', bordo: '#efe4cb', w: 0.19 }); k.porta('#7a4526', d / 2); k.falda(muro, 0, h, 0, w, 0.52, d);
     const pend = Math.atan2(0.52, d / 2), lung = Math.hypot(0.52, d / 2) + 0.22; for (const s of [-1, 1]) for (let q = 0; q < 3; q++) k.box(q % 2 ? '#c66f49' : tetto, 0, h + 0.44 - q * 0.17, s * (0.17 + q * (d / 6 + 0.03)), w + 0.26, 0.075, lung / 3 + 0.07, { rx: s * pend });
     k.box('#c4b08a', -w * 0.3, h + 0.2, -0.2, 0.2, 0.62, 0.2);
     if (pr) { k.box('#cbb48d', w / 2 + 0.25, 0, -0.2, 0.85, 2.9, 0.85); k.box(0, w / 2 + 0.25, 2.2, 0.23, 0.24, 0.4, 0.03, { mat: 'luce' }); k.box('#efe4cb', w / 2 + 0.25, 1.45, 0.23, 0.42, 0.42, 0.03); k.sfera('#fff', w / 2 + 0.25, 1.66, 0.25, 0.17, { sz: 0.15 }); k.box('#222', w / 2 + 0.25, 1.66, 0.28, 0.02, 0.12, 0.01); k.dentro(w / 2 + 0.25, 0, -0.2, 0, 1, () => merli(k, 0.95, 0.95, 2.9, '#cbb48d', 0.37)); insegna(k, -0.02, 0.86, d / 2 + 0.05, 0.8); }
     for (const x of [-w * 0.36, w * 0.3]) { k.cil('#c8643c', x, 0, d / 2 + 0.18, 0.09, 0.15); k.sfera('#e0405a', x, 0.22, d / 2 + 0.18, 0.12); }
   },
-  venezia(k, i) {
-    const pr = !i, w = pr ? 2.6 : 1.5, d = pr ? 1.7 : 1.35, h = pr ? 2.3 : 1.65, r = 3, muro = ['#eea0a8', '#f2c078', '#e48f6a', '#c9d6b4', '#a9c4d8'][i];
-    k.box('#efe7d6', 0, 0, 0, w + 0.14, 0.16, d + 0.14); k.box(muro, 0, 0.14, 0, w, h, d); k.finestre(w, d, 0.2, h - 0.1, r, pr ? 5 : 3, { porta: 1, arco: 1, h: h / r * 0.44, w: 0.19, balcone: '#fff8ee' });
+  venezia(k, i, W, D) {
+    const pr = !i, w = W - 0.4, d = D - 0.85, h = pr ? 2.3 : 1.65, r = 3, muro = ['#eea0a8', '#f2c078', '#e48f6a', '#c9d6b4', '#a9c4d8'][i];
+    k.box('#efe7d6', 0, 0, 0, w + 0.14, 0.16, d + 0.14); k.box(muro, 0, 0.14, 0, w, h, d); k.finestre(w, d, 0.2, h - 0.1, r, Math.max(3, Math.round(w / 0.5)), { porta: 1, arco: 1, h: h / r * 0.44, w: 0.19, balcone: '#fff8ee' });
     k.dentro(0, 0.14, 0, 0, 1, () => k.porta('#27506b', d / 2)); k.box('#fff8ee', 0, h + 0.1, 0, w + 0.14, 0.1, d + 0.14);
     for (let x = -w / 2 + 0.12; x < w / 2; x += 0.26) for (const s of [-1, 1]) k.cono('#fff8ee', x, h + 0.2, s * (d / 2 + 0.01), 0.07, 0.24, { lati: 6 });
     k.metti(crea.piramide, '#b9573f', 0, h + 0.38, 0, w / 1.5, 0.4, d / 1.55, {});
     for (const x of pr ? [-0.7, 0.7] : [0.35]) { k.box(muro, x, h + 0.3, 0, 0.17, 0.5, 0.17); k.cono('#fff8ee', x, h + 0.76, 0, 0.2, 0.24, { rx: Math.PI, lati: 8 }); }
-    if (pr) { for (let x = -1; x <= 1.01; x += 0.5) if (x) k.cil('#fff8ee', x, 0.14, d / 2 + 0.3, 0.06, 0.7, { lati: 8 }); k.box('#fff8ee', 0, 0.84, d / 2 + 0.2, w, 0.1, 0.5); insegna(k, 0, 1.0, d / 2 + 0.1, 0.9); }
+    if (pr) { for (const x of [-0.46, -0.24, 0.24, 0.46]) k.cil('#fff8ee', x * w, 0.14, d / 2 + 0.3, 0.06, 0.7, { lati: 8 }); k.box('#fff8ee', 0, 0.84, d / 2 + 0.2, w, 0.1, 0.5); insegna(k, 0, 1.0, d / 2 + 0.1, 0.9); }
     for (const x of [-w / 2 - 0.08, w / 2 + 0.08]) { for (let j = 0; j < 6; j++) k.cil(j % 2 ? '#fff' : '#c8332f', x, j * 0.15, d / 2 + 0.35, 0.045, 0.15, { lati: 8 }); k.sfera('#e6b84a', x, 0.94, d / 2 + 0.35, 0.06); }
   },
 };
@@ -183,14 +188,30 @@ export const SPARSI = {
 };
 export const GIRA = {}; // parti che girano: [asse, altezza, velocità, disegno, z]
 export const sparso = (k, id, n) => SPARSI[id](k, n);
-export const edificio = (id, i) => crea((k) => EDIFICI[id](k, i));
-export const parco = (id) => crea((k) => PARCHI[id](k));
+// Ogni palazzo riempie la sua piazzola: si disegna sulle misure della pianta, e gli ultimi centimetri li sistema "adatta"
+const POSTO = Object.fromEntries(Object.values(TABELLONI).flatMap((t) => Object.entries(t.mondi).map(([id, m]) => [id, m.posto])));
+const scatola = (o, alto = 0.9) => { let a = 0.01, b = 0.01; for (const m of o.children) { const p = m.geometry?.attributes.position; if (p) for (let i = 0; i < p.count; i++) if (p.getY(i) < alto) { a = Math.max(a, Math.abs(p.getX(i))); b = Math.max(b, Math.abs(p.getZ(i))); } } return [a * 2, b * 2]; };
+function adatta(o, w, d, { pari = false, max = 1.6, come = o } = {}) { const [a, b] = scatola(come); let x = Math.min(max, w / a), z = Math.min(max, d / b); if (pari) x = z = Math.min(x, z); const y = Math.max(0.85, Math.min(1.25, Math.sqrt(x * z))); for (const m of o.children) m.geometry?.scale(x, y, z); return o; }
+export const piazzaDi = (id, i) => ((tavola.edizione === 1 && PIAZZE_PRIMA[POSTO[id]]) || PIAZZE[POSTO[id]])[i];
+// senzaTetto = solo i muri, per disegnare le facciate dei palazzi di carta
+export function edificio(id, i, { senzaTetto = false } = {}) {
+  const q = piazzaDi(id, i), p = pianta(q), W = p.w * PASSO, D = p.d * PASSO;
+  if (q.t === 'b') return crea((k) => ANGOLO[id](k, p.cubito * PASSO, p.ala * PASSO, p.largo * PASSO), senzaTetto);
+  const f = (k) => EDIFICI[id](k, i, W, D), o = crea(f, senzaTetto);
+  return adatta(o, W - 0.14, D - 0.14, { come: senzaTetto ? crea(f) : o });
+}
+// Palazzi con due ali ad angolo. c = mezzo spessore all'angolo, l = lunghezza dell'ala, h = larghezza dell'ala
+export const ANGOLO = {};
+// giro delle due ali, con la x lungo l'ala
+export const DIREZIONE_ALA = [(-19 * Math.PI) / 180, (199 * Math.PI) / 180];
+export const ali = (k, c, l, f) => DIREZIONE_ALA.forEach((a, n) => k.dentro(Math.cos(a) * (l / 2 + c * 0.3256), 0, -Math.sin(a) * (l / 2 + c * 0.3256), a, 1, () => f(n)));
+export const parco = (id) => adatta(crea((k) => PARCHI[id](k)), PW * PASSO - 0.3, PH * PASSO - 0.1, { pari: true, max: 1.2 });
 export const paesaggio = (id) => crea((k) => PAESAGGI[id](k));
 export const decoro = (k, nome) => D[nome](k);
 export const omino = (o) => crea((k) => pupazzo(k, o));
 
-export const banca = () => crea((k) => { k.box('#d8cdb8', 0, 0, 0, 3.4, 0.16, 2); k.box('#efe5d0', 0, 0.16, -0.15, 2.9, 1.3, 1.4); for (let i = 0; i < 6; i++) k.cil('#fff', -1.25 + i * 0.5, 0.16, 0.72, 0.09, 1.2); k.box('#fff', 0, 1.36, 0.1, 3.1, 0.16, 1.7); k.falda('#d8b25a', 0, 1.52, 0.1, 1.7, 0.55, 3.1, { ry: Math.PI / 2 }); k.dentro(0, 0.16, 0, 0, 1, () => k.porta('#7a1026', 0.56, 0.5, 0.75)); k.sfera('#ffd23a', 0, 1.74, 0.98, 0.17, { sz: 0.3, mat: 'lampada' }); k.finestre(2.9, 1.4, 0.4, 0.7, 1, 5, { porta: 1, z: -0.15 }); });
-export const comune = () => crea((k) => { k.box('#d8cdb8', 0, 0, 0, 3.2, 0.16, 1.9); k.box('#e7b98c', 0, 0.16, 0, 2.8, 1.5, 1.5); k.finestre(2.8, 1.5, 0.22, 1.4, 2, 5, { porta: 1, balcone: '#fff' }); k.dentro(0, 0.16, 0, 0, 1, () => k.porta('#2f5d3a', 0.75, 0.5, 0.7)); k.metti(crea.piramide, '#b9573f', 0, 1.9, 0, 2.05, 0.5, 1.15, {}); k.box('#e7b98c', 0, 1.6, 0.3, 0.75, 1.5, 0.75); k.sfera('#fffbe8', 0, 2.55, 0.68, 0.25, { sz: 0.15, mat: 'lampada' }); k.box('#222', 0, 2.55, 0.72, 0.03, 0.17, 0.02); k.box('#222', 0.06, 2.53, 0.72, 0.13, 0.03, 0.02); k.metti(crea.piramide, '#4f9a83', 0, 3.4, 0.3, 0.62, 0.65, 0.62, {}); for (const [x, c] of [[-0.12, '#2f9e4f'], [0, '#fff'], [0.12, '#d8332f']]) k.box(c, x, 1.05, 0.85, 0.12, 0.34, 0.02); });
+export const banca = () => adatta(crea((k) => { k.box('#d8cdb8', 0, 0, 0, 3.4, 0.16, 2); k.box('#efe5d0', 0, 0.16, -0.15, 2.9, 1.3, 1.4); for (let i = 0; i < 6; i++) k.cil('#fff', -1.25 + i * 0.5, 0.16, 0.72, 0.09, 1.2); k.box('#fff', 0, 1.36, 0.1, 3.1, 0.16, 1.7); k.falda('#d8b25a', 0, 1.52, 0.1, 1.7, 0.55, 3.1, { ry: Math.PI / 2 }); k.dentro(0, 0.16, 0, 0, 1, () => k.porta('#7a1026', 0.56, 0.5, 0.75)); k.sfera('#ffd23a', 0, 1.74, 0.98, 0.17, { sz: 0.3, mat: 'lampada' }); k.finestre(2.9, 1.4, 0.4, 0.7, 1, 5, { porta: 1, z: -0.15 }); }), BANCA.w * PASSO - 0.14, BANCA.h * PASSO - 0.14);
+export const comune = () => adatta(crea((k) => { k.box('#d8cdb8', 0, 0, 0, 3.2, 0.16, 1.9); k.box('#e7b98c', 0, 0.16, 0, 2.8, 1.5, 1.5); k.finestre(2.8, 1.5, 0.22, 1.4, 2, 5, { porta: 1, balcone: '#fff' }); k.dentro(0, 0.16, 0, 0, 1, () => k.porta('#2f5d3a', 0.75, 0.5, 0.7)); k.metti(crea.piramide, '#b9573f', 0, 1.9, 0, 2.05, 0.5, 1.15, {}); k.box('#e7b98c', 0, 1.6, 0.3, 0.75, 1.5, 0.75); k.sfera('#fffbe8', 0, 2.55, 0.68, 0.25, { sz: 0.15, mat: 'lampada' }); k.box('#222', 0, 2.55, 0.72, 0.03, 0.17, 0.02); k.box('#222', 0.06, 2.53, 0.72, 0.13, 0.03, 0.02); k.metti(crea.piramide, '#4f9a83', 0, 3.4, 0.3, 0.62, 0.65, 0.62, {}); for (const [x, c] of [[-0.12, '#2f9e4f'], [0, '#fff'], [0.12, '#d8332f']]) k.box(c, x, 1.05, 0.85, 0.12, 0.34, 0.02); }), COMUNE.w * PASSO - 0.14, COMUNE.h * PASSO - 0.14);
 
 // Ingresso: tappeto rosso, tendalino del colore del padrone
 export const ingresso = (colore) => crea((k) => { k.box('#e6c25a', 0, 0, 0.05, 1.3, 0.09, 1); k.box('#f2d67a', 0, 0.09, -0.05, 1.1, 0.09, 0.75); k.box('#c8102e', 0, 0.01, 0.2, 0.5, 0.185, 1.2); for (const x of [-0.5, 0.5]) { k.cil('#e6b84a', x, 0.1, 0.38, 0.03, 0.95, { lati: 8 }); k.cil('#e6b84a', x, 0.1, -0.3, 0.03, 1.1, { lati: 8 }); } for (let i = 0; i < 5; i++) k.box(i % 2 ? '#fff' : colore, -0.48 + i * 0.24, 1.08, 0.05, 0.24, 0.05, 1, { rx: 0.2 }); k.box(colore, 0, 0.88, 0.54, 1.2, 0.12, 0.03); k.sfera('#ffe2a0', -0.5, 1.1, 0.4, 0.06, { mat: 'lampada' }); k.sfera('#ffe2a0', 0.5, 1.1, 0.4, 0.06, { mat: 'lampada' }); });

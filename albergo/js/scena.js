@@ -4,7 +4,8 @@ import { MONDI, CASELLE, N, LINEA_BANCA, LINEA_COMUNE, TABELLONI, tavola, chiSta
 import { crea, MAT } from './kit.js';
 import * as M from './modelli.js';
 import { mongolfiera, canoa } from './modelli2.js';
-import { PASSO, CENTRO, STRADA, COSTA, FUORI, DENTRO, FIUME, FONTANA, CANALE, LAGUNA, POSTI, DECORI, RONDA } from './tavola.js';
+import { PASSO, CENTRO, STRADA, COSTA, FUORI, DENTRO, FIUME, FONTANA, CANALE, LAGUNA, DECORI, RONDA } from './tavola.js';
+import { PIAZZE, PAESI, BANCA, COMUNE, PW, PH, piazzaParco, poligono, distanza, pianta } from './piante.js';
 import { vesti, acquaViva, mareVivo, materialeErba, ORA, T as TIPO } from './materie.js';
 import { Branco, stormo, animale } from './animali.js';
 import { Visita } from './visita.js';
@@ -22,8 +23,8 @@ const SUOLO = { parigi: '#9dbd68', lapponia: '#f0f6fb', maldive: '#f3ddab', cina
 const ERBA = { parigi: [4200, ['#7fae4a', '#94c05a']], cina: [3000, ['#74a845', '#8fbf58']], massa: [3400, ['#69a03e', '#86b650']], sicilia: [2600, ['#a3a848', '#c4b85a', '#7f9e42']], maldive: [240, ['#8fae5a']], egitto: [300, ['#a59a4a', '#b8a75c']], giappone: [3000, ['#7db04e', '#98c862']], londra: [3600, ['#5c9a3e', '#77b24e']], fiabe: [2800, ['#8fd07a', '#a8dc8c', '#c0a8e6']], hawaii: [700, ['#5fae4e', '#7fc45a']], marrakech: [200, ['#a59a4a']], grecia: [260, ['#a8ae6a']] };
 const LARGO = { sicilia: 2, hawaii: 2, giappone: 1.55, fiabe: 1.9 }; // ingombro del paesaggio
 const TEMA = { mondi: { cielo: '#a9e2f2', strada: '#3a3d45', bordo: '#ece4d2', vele: ['#ff6f61', '#ffd23a', '#7a5cd6', '#ff8f3a'] }, bay: { cielo: '#cfd8fb', strada: '#4a4560', bordo: '#f1e4f2', vele: ['#a886d9', '#ffd23a', '#ff8fc0', '#59a8f0'] } };
-const posto = (id) => POSTI[MONDI[id].posto];
-const case_ = (id) => posto(id).edifici.slice(0, MONDI[id].edifici.length);
+const piazze = (id) => MONDI[id].edifici.map((_, i) => M.piazzaDi(id, i)); // una piazzola per edificio, dalla pianta
+const parcoDi = (id) => piazzaParco(MONDI[id].posto), paese = (id) => PAESI[MONDI[id].posto];
 
 function tela(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
@@ -58,12 +59,23 @@ export class Scena {
   vicino(p) { let m = 1e9, k = 0; this.traccia.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < m) { m = d; k = i; } }); return { d: Math.sqrt(m), s: k / 12, q: this.traccia[k] }; }
   // mette un oggetto sulla mappa con la facciata verso la strada più vicina
   posaIn(o, l, alto = 0.14) { const p = this.luogo(l), { q } = this.vicino(p); o.position.set(p.x, alto, p.z); o.rotation.y = Math.atan2(q.x - p.x, q.z - p.z); return o; }
-  davanti(l, x, z) { const p = this.luogo(l), { q } = this.vicino(p), a = Math.atan2(q.x - p.x, q.z - p.z); return V(p.x + Math.cos(a) * x + Math.sin(a) * z, 0, p.z - Math.sin(a) * x + Math.cos(a) * z); }
+  // mette un palazzo sulla sua piazzola
+  suPiazza(o, q, alto = 0.17) { const p = pianta(q), c = this.luogo([p.x, p.y]); o.position.set(c.x, alto, c.z); o.rotation.y = p.g; return o; }
+  // un punto davanti alla porta: x di lato, z in avanti a partire dalla facciata
+  davanti(piazza, x, z) { const c = pianta(piazza), p = this.luogo([c.x, c.y]), a = c.g; z += (c.d * PASSO) / 2; return V(p.x + Math.cos(a) * x + Math.sin(a) * z, 0, p.z - Math.sin(a) * x + Math.cos(a) * z); }
   // punto a "s" caselle dalla linea della banca, a distanza d dal centro della strada (positiva = fuori)
   punto(s, d = 0) { const u = (((s / N) % 1) + 1) % 1, p = this.curva.getPointAt(u), t = this.curva.getTangentAt(u); return V(p.x + t.z * d, 0, p.z - t.x * d); }
   rotta(s) { const t = this.curva.getTangentAt((((s / N) % 1) + 1) % 1); return Math.atan2(t.x, t.z); }
   posa(o, s, d, alto = 0.14) { const p = this.punto(s, d); o.position.set(p.x, alto, p.z); o.rotation.y = this.rotta(s) + (d > 0 ? -Math.PI / 2 : Math.PI / 2); return o; }
   casella(c) { return this.punto(c + 0.5); }
+
+  // piazzola: la stessa forma e lo stesso numero del cartellone; quella del parco giochi ha la stella
+  piazzola(q, colore, n = 0) {
+    const p = pianta(q), c = q.t === 'b' ? [p.x, p.y] : [q.x, q.y], l = poligono(q).map(([x, y]) => [x - c[0], y - c[1]]), R = 2.4, L = Math.ceil(Math.max(...l.flat().map(Math.abs)) + 6), chiara = parseInt(colore.slice(1, 3), 16) * 0.3 + parseInt(colore.slice(3, 5), 16) * 0.59 + parseInt(colore.slice(5, 7), 16) * 0.11 > 150;
+    const t = tela(Math.round(L * 2 * R), Math.round(L * 2 * R), (g) => { g.scale(R, R); g.translate(L, L); const via = () => { g.beginPath(); l.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); }; g.lineJoin = 'round'; via(); g.strokeStyle = '#fff'; g.lineWidth = 9; if (n) g.stroke(); g.fillStyle = '#fffaf0'; g.globalAlpha = n ? 1 : 0.7; g.fill(); g.globalAlpha = 0.24; g.fillStyle = colore; g.fill(); g.globalAlpha = 1; g.strokeStyle = colore; g.lineWidth = n ? 5 : 4; if (!n) g.setLineDash([11, 7]); g.stroke();
+      if (q.a) g.rotate((q.a * Math.PI) / 180); g.fillStyle = colore; if (n) { g.beginPath(); g.arc(0, 0, 25, 0, 7); g.fill(); g.fillStyle = chiara ? '#17324a' : '#fff'; g.font = '900 34px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.rotate((-(q.a || 0) * Math.PI) / 180); g.fillText(n, 0, 2); } else { g.beginPath(); for (let j = 0; j < 10; j++) { const r = j % 2 ? 11 : 25, a = j * 0.6283 - 1.571; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); } });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(L * 2 * PASSO, L * 2 * PASSO).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.copy(this.luogo(c, 0.165)); m.receiveShadow = true; m.userData.vetro = true; return m;
+  }
 
   luci() {
     this.sole = new THREE.DirectionalLight(0xfff1d6, 3); this.sole.position.set(-20, 34, 20); this.sole.castShadow = true;
@@ -110,7 +122,7 @@ export class Scena {
 
   mondi() {
     this.confini = {}; this.ponti = []; this.ostacoli = [{ x: 0, z: 0.3, r: 2 }]; this.luci2 = []; this.terre = {}; this.piazzole = {}; this.etichette = {};
-    const F = this.luogo(FONTANA); this.ostacoli = [{ x: F.x, z: F.z, r: 2 }]; const zone = {};
+    const F = this.luogo(FONTANA); this.ostacoli = [{ x: F.x, z: F.z, r: 2 }]; this.aree = null; const zone = {}, presi = [];
     for (const [id, da, a, c0, c1] of FUORI) zone[chiSta(id) || id] = [...this.arco(da, a, 0), ...this.trattoCosta(c0, c1, 0.95).reverse()];
     for (const [id, tratti, chiusure] of DENTRO) zone[chiSta(id)] = tratti.flatMap(([da, a], i) => [...this.arco(da, a, 0), ...chiusure[i].map((p) => this.luogo(p))]);
     this.vasche = { [chiSta('venezia')]: this.nastro(CANALE, 1.5), [chiSta('maldive')]: LAGUNA.map((p) => this.luogo(p)) }; const acque = this.nastro(FIUME, 1.75); for (const q of ['cina', 'massa', 'lapponia', 'parigi']) this.vasche[chiSta(q)] = acque;
@@ -119,11 +131,11 @@ export class Scena {
     for (const id in MONDI) {
       const bordo = zone[id], t = this.forma(bordo, 0.13, SUOLO[id], 0, 0, TERRA[id]); this.confini[id] = bordo; t.userData.mondo = id; this.terre[id] = t; this.s.add(t);
       const giu = new THREE.Group();
-      this.piazzole[id] = case_(id).map((l, i) => { const g = crea((k) => { const w = i ? 2 : 3; k.box('#fffaf0', 0, 0, 0, w, 0.05, i ? 1.9 : 2.3); k.box(MONDI[id].colore, 0, 0.02, 0, w - 0.16, 0.05, (i ? 1.9 : 2.3) - 0.16); }); return this.posaIn(g, l, 0.12); });
+      this.piazzole[id] = piazze(id).map((q, i) => this.piazzola(q, MONDI[id].colore, i + 1)); this.s.add(this.piazzola(parcoDi(id), MONDI[id].colore));
       this.s.add(...this.piazzole[id]);
-      const pa = M.paesaggio(id), gr = posto(id).paese[2] || 1; pa.position.copy(this.luogo(posto(id).paese, 0.13)); pa.scale.setScalar(gr); this.gira(pa, id + '_paese'); giu.add(pa);
-      for (const [nome, x, y, sc] of DECORI[id]) { const o = crea((k) => M.decoro(k, nome)); this.posaIn(o, [x, y]); o.scale.setScalar(sc); giu.add(o); if (!/rose|girasoli|lavanda|lecca/.test(nome)) this.ostacoli.push({ x: o.position.x, z: o.position.z, r: 0.3 }); if (/lampione|lanterna|lanternina/.test(nome)) this.chiarore(o.position, 1.5, nome.startsWith('lantern') ? '#ff7a4a' : '#ffc873'); }
-      case_(id).forEach((l, i) => { const p = this.luogo(l); this.ostacoli.push({ x: p.x, z: p.z, r: i ? 1.2 : 1.6, casa: 1 }); this.chiarore(p, i ? 2.6 : 3.6, '#ffb765', id, i); }); for (const [q, r, casa] of [[posto(id).parco, 1.2, 1], [posto(id).paese, LARGO[id] || 1.5 * gr]]) { const p = this.luogo(q); this.ostacoli.push({ x: p.x, z: p.z, r, casa }); } if (['cina', 'massa', 'londra'].includes(id)) for (const k of [-1.8, 1.8]) this.ostacoli.push({ x: pa.position.x + k * gr, z: pa.position.z, r: gr });
+      const pa = M.paesaggio(id), gr = paese(id)[2] || 1, cePaese = gr > 0.01; pa.position.copy(this.luogo(paese(id), 0.13)); pa.scale.setScalar(gr); if (cePaese) { this.gira(pa, id + '_paese'); giu.add(pa); }
+      for (const [nome, x0, y0, sc] of DECORI[id]) { const basso = /rose|girasoli|lavanda|lecca|basilico/.test(nome), posto = this.spazio(x0, y0, id, basso ? 14 : 24, presi); if (!posto) continue; const [x, y] = posto; if (!basso) presi.push(posto); const o = crea((k) => M.decoro(k, nome)); this.posaIn(o, [x, y]); o.scale.setScalar(sc); giu.add(o); if (!/rose|girasoli|lavanda|lecca/.test(nome)) this.ostacoli.push({ x: o.position.x, z: o.position.z, r: 0.3 }); if (/lampione|lanterna|lanternina/.test(nome)) this.chiarore(o.position, 1.5, nome.startsWith('lantern') ? '#ff7a4a' : '#ffc873'); }
+      piazze(id).forEach((q, i) => { const p = pianta(q); this.chiarore(this.luogo([p.x, p.y]), q.t === 'b' ? 5 : Math.max(p.w, p.d) * PASSO * 0.9, '#ffb765', id, i); }); if (cePaese) { const p = this.luogo(paese(id)); this.ostacoli.push({ x: p.x, z: p.z, r: (LARGO[id] || 1.5) * (LARGO[id] && gr < 1 ? gr * 1.2 : gr) }); } if (cePaese && ['cina', 'massa', 'londra'].includes(id)) for (const k of [-1.8, 1.8]) this.ostacoli.push({ x: pa.position.x + k * gr, z: pa.position.z, r: gr });
       this.s.add(giu, this.sparsi(id));
     }
     // acqua di Venezia e laguna delle Maldive
@@ -133,7 +145,7 @@ export class Scena {
     for (const u of [0.2, 0.62]) { const p = rio.getPointAt(u), t = rio.getTangentAt(u), o = crea((k) => { for (let i = 0; i < 7; i++) k.box(tavola.nome === 'bay' ? '#b8854e' : '#fff4e4', 0, 0.32 - (i - 3) ** 2 * 0.03, (i - 3) * 0.24, 0.8, 0.09, 0.26); for (const x of [-0.38, 0.38]) for (let i = 0; i < 7; i++) k.box(tavola.nome === 'bay' ? '#8a5a34' : '#e6d3bd', x, 0.38 - (i - 3) ** 2 * 0.03, (i - 3) * 0.24, 0.06, 0.24, 0.25); }); o.position.set(p.x, 0.14, p.z); o.rotation.y = Math.atan2(t.x, t.z) + Math.PI / 2; this.s.add(o); this.ponti.push(o); }
     const legno = tavola.nome === 'bay', gon = crea((k) => (legno ? canoa(k) : M.gondola(k, true))); this.s.add(gon); this.vive.push((t) => { const u = 0.24 + 0.16 * (1 - Math.cos(t * 0.15)), p = rio.getPointAt(u), v = rio.getTangentAt(u); gon.position.set(p.x, 0.14 + Math.sin(t * 2) * 0.02, p.z); gon.rotation.y = Math.atan2(v.x, v.z) + (Math.sin(t * 0.15) > 0 ? 0 : Math.PI); });
     // fumo dell'Etna
-    const et = this.luogo(tavola.nome === 'bay' ? POSTI.venezia.paese : POSTI.sicilia.paese), fumo = [0, 1, 2, 3].map(() => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshStandardMaterial({ color: '#f1ece8', transparent: true, roughness: 1 })); this.s.add(f); return f; });
+    const et = this.luogo(tavola.nome === 'bay' ? PAESI.venezia : PAESI.sicilia), fumo = [0, 1, 2, 3].map(() => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshStandardMaterial({ color: '#f1ece8', transparent: true, roughness: 1 })); this.s.add(f); return f; });
     this.vive.push((t) => fumo.forEach((f, i) => { const u = (t * 0.13 + i / 4) % 1; f.position.set(et.x + u * 1.4, 2 + u * 2.4, et.z - u * 0.3); f.scale.setScalar(0.3 + u * 1.1); f.material.opacity = 0.75 * (1 - u); }));
     // aurora sulla Lapponia
     const la = this.luogo(this.ronda.aurora), tex = tela(128, 128, (c) => { for (let x = 0; x < 128; x++) { const h = 50 + 26 * Math.sin(x * 0.12) + 16 * Math.sin(x * 0.31), q = c.createLinearGradient(0, 128 - h * 1.5, 0, 128); q.addColorStop(0, 'rgba(150,90,255,0)'); q.addColorStop(0.5, 'rgba(70,230,190,.55)'); q.addColorStop(1, 'rgba(90,255,170,0)'); c.globalAlpha = Math.sin((x / 127) * Math.PI) ** 0.6; c.fillStyle = q; c.fillRect(x, 0, 1, 128); } });
@@ -148,11 +160,11 @@ export class Scena {
       this.vive.push((t) => { const u = (t * 0.07) % 1, su = Math.sin(Math.min(1, u / 0.6) * Math.PI); bl.visible = u < 0.6; bl.position.set(q.x, -1.6 + su * 1.35, q.z + 4 - u * 13); bl.rotation.set(0, Math.PI, 0); bl.rotateX(-Math.cos(Math.min(1, u / 0.6) * Math.PI) * 0.4); bl.userData.u.uMoto.value.z = t * 1.5; bl.userData.u.uAla.value.x = Math.sin(t) * 0.25; const w = (u - 0.24) / 0.16; spruzzo.visible = w > 0 && w < 1; spruzzo.position.set(q.x, 0.05, bl.position.z - 0.9); spruzzo.scale.set(0.6 + w, Math.max(0.01, Math.sin(w * Math.PI)) * 1.3, 0.6 + w); });
     }
     // banca, comune, fontana del mondo
-    const com = this.posaIn(M.comune(), [492, 1030]); com.rotation.y = 0; com.scale.setScalar(0.85); const ban = this.posaIn(M.banca(), [655, 95]); this.s.add(ban, com); this.ostacoli.push({ x: com.position.x, z: com.position.z, r: 2.1, casa: 1 }); this.com = com; this.ban = ban;
+    const com = this.suPiazza(M.comune(), COMUNE, 0.14); com.rotation.y = 0; const ban = this.suPiazza(M.banca(), BANCA, 0.14); ban.rotation.y = 0; this.s.add(ban, com); this.com = com; this.ban = ban;
     this.s.add(this.forma(Array.from({ length: 30 }, (_, i) => V(F.x + Math.cos(i * 0.2094) * 1.9, 0, F.z + Math.sin(i * 0.2094) * 1.9)), 0.15, '#efe6d2'));
     const mondo = new THREE.Mesh(new THREE.SphereGeometry(0.8, 28, 18), new THREE.MeshStandardMaterial({ roughness: 0.4, map: tela(256, 128, (c) => { c.fillStyle = '#2f9fd0'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#74bf5a'; for (const [x, y, a, b] of [[50, 42, 26, 18], [66, 84, 13, 25], [132, 40, 18, 14], [138, 74, 18, 26], [186, 40, 36, 20], [214, 90, 15, 10]]) { c.beginPath(); c.ellipse(x, y, a, b, 0.3, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 8); c.fillRect(0, 120, 256, 8); }) })); mondo.position.set(F.x, 1.45, F.z); mondo.castShadow = true;
     const base = crea((k) => { k.cil('#fff8ea', 0, 0, 0, 1.45, 0.24, { lati: 28 }); k.cil(0, 0, 0.12, 0, 1.3, 0.15, { lati: 28, mat: 'acqua' }); k.cil('#fff8ea', 0, 0.1, 0, 0.3, 0.6); k.toro('#e6b84a', 0, 1.3, 0, 0.95, { sp: 0.05, rx: 0.3, ry: 0.4 }); }); base.position.set(F.x, 0.15, F.z); this.s.add(mondo, base); this.vive.push((t) => (mondo.rotation.y = t * 0.25));
-    for (const id in MONDI) { const e = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, fog: false })); e.renderOrder = 9; const p = this.luogo(posto(id).edifici[0]); e.position.set(p.x, 0, p.z); this.etichette[id] = e; this.sopra.add(e); this.etichetta(id, null, 0); }
+    for (const id in MONDI) { const e = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true, fog: false })); e.renderOrder = 9; const c = pianta(piazze(id)[0]), p = this.luogo([c.x, c.y]); e.position.set(p.x, 0, p.z); this.etichette[id] = e; this.sopra.add(e); this.etichetta(id, null, 0); }
   }
   dentro(p, l) { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i].z > p.z !== l[j].z > p.z && p.x < ((l[j].x - l[i].x) * (p.z - l[i].z)) / (l[j].z - l[i].z) + l[i].x) c = !c; return c; }
   // dentro i confini, fuori dalla strada (a distanza m dal suo centro) e all'asciutto
@@ -165,15 +177,19 @@ export class Scena {
     const P = [], C = []; for (let b = 0; b < 6; b++) { const a = b * 1.05, x = Math.cos(a) * 0.035, z = Math.sin(a) * 0.035, l = 0.7 + (b % 3) * 0.25, u = Math.cos(a + 1.3) * 0.013, v = Math.sin(a + 1.3) * 0.013, X = x * 2.6, Z = z * 2.6, H = 0.17 * l; P.push(x - u, 0, z - v, x + u, 0, z + v, X, H, Z); C.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.25, 1.25, 1.1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); const mat = materialeErba(), o = new THREE.Object3D(), c = new THREE.Color(); let q = 0.37; const caso = () => { q = Math.sin(q * 12.9898 + 4.1) * 43758.5453; return (q -= Math.floor(q)); };
     this.prati = []; const terra = this.ostacoli.filter((k) => k.r > 1); for (const id of Object.keys(ERBA).filter((q) => MONDI[q])) { const [n, tinte] = ERBA[id];
-      const b = new THREE.Box3().setFromPoints(this.confini[id]), m = new THREE.InstancedMesh(g, mat, n); let k = 0; for (let i = 0; i < n * 6 && k < n; i++) { o.position.set(lerp(b.min.x, b.max.x, caso()), 0.125, lerp(b.min.z, b.max.z, caso())); const p = o.position; if (!this.nelMondo(p, id, 1.62) || this.dentro(p, this.corte) || terra.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < w.r * 0.8)) continue; const f = Math.sin(p.x * 1.3) + Math.cos(p.z * 1.7 + p.x * 0.6); if (f < -0.7 && caso() > 0.3) continue; o.rotation.y = caso() * 6.28; o.scale.setScalar(0.65 + caso() * 0.75); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k++, c.set(tinte[Math.floor(caso() * tinte.length)]).multiplyScalar(0.85 + caso() * 0.35)); }
+      const b = new THREE.Box3().setFromPoints(this.confini[id]), m = new THREE.InstancedMesh(g, mat, n); let k = 0; for (let i = 0; i < n * 6 && k < n; i++) { o.position.set(lerp(b.min.x, b.max.x, caso()), 0.125, lerp(b.min.z, b.max.z, caso())); const p = o.position; if (!this.nelMondo(p, id, 1.62) || this.ingombro(p) < 0.04 || this.dentro(p, this.corte) || terra.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < w.r * 0.8)) continue; const f = Math.sin(p.x * 1.3) + Math.cos(p.z * 1.7 + p.x * 0.6); if (f < -0.7 && caso() > 0.3) continue; o.rotation.y = caso() * 6.28; o.scale.setScalar(0.65 + caso() * 0.75); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k++, c.set(tinte[Math.floor(caso() * tinte.length)]).multiplyScalar(0.85 + caso() * 0.35)); }
       m.count = k; m.receiveShadow = true; m.userData = { vetro: true, tutti: k }; m.frustumCulled = false; this.s.add(m); this.prati.push(m); }
   }
   // fiori, sassi, conchiglie: un solo oggetto per mondo, lontano dagli edifici
   sparsi(id) {
-    const occupati = [...case_(id), posto(id).parco, posto(id).paese, FONTANA, [492, 1030]].map((l) => this.luogo(l)), scatola = new THREE.Box3().setFromPoints(this.confini[id]); let q = id.length * 7.3; const caso = () => { q = Math.sin(q * 12.9898 + 4.1) * 43758.5453; return (q -= Math.floor(q)); };
-    return crea((k) => { for (let i = 0, n = 0; i < 900 && n < 60; i++) { const p = V(lerp(scatola.min.x, scatola.max.x, caso()), 0, lerp(scatola.min.z, scatola.max.z, caso())); if (!this.nelMondo(p, id, 2.05) || occupati.some((o, j) => o.distanceTo(p) < (j ? 1.7 : 2.1))) continue; n++; k.dentro(p.x, 0.13, p.z, caso() * 6.28, 0.8 + caso() * 0.7, () => M.sparso(k, id, n)); } });
+    const occupati = [paese(id), FONTANA].map((l) => this.luogo(l)), scatola = new THREE.Box3().setFromPoints(this.confini[id]); let q = id.length * 7.3; const caso = () => { q = Math.sin(q * 12.9898 + 4.1) * 43758.5453; return (q -= Math.floor(q)); };
+    return crea((k) => { for (let i = 0, n = 0; i < 900 && n < 60; i++) { const p = V(lerp(scatola.min.x, scatola.max.x, caso()), 0, lerp(scatola.min.z, scatola.max.z, caso())); if (!this.nelMondo(p, id, 2.05) || occupati.some((o) => o.distanceTo(p) < 1.7) || this.ingombro(p) < 0.25) continue; n++; k.dentro(p.x, 0.13, p.z, caso() * 6.28, 0.8 + caso() * 0.7, () => M.sparso(k, id, n)); } });
   }
-  libero(p, r = 0.1) { return this.ostacoli.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.r + r); }
+  // distanza dalla piazzola più vicina (negativa = dentro), in unità della scena
+  ingombro(p) { this.aree ||= [...Object.keys(MONDI).flatMap((id) => [...piazze(id), parcoDi(id)]), BANCA, COMUNE].map(poligono); const x = p.x / PASSO + CENTRO[0], y = p.z / PASSO + CENTRO[1]; let m = 1e9; for (const l of this.aree) m = Math.min(m, distanza(x, y, l)); return m * PASSO; }
+  // il posto libero più vicino per una pianta o un lampione; null se intorno è tutto occupato
+  spazio(x, y, id, m, presi) { for (let k = 0; k < 160; k++) { const a = k * 2.4, r = 9 * Math.sqrt(k), q = [x + Math.cos(a) * r, y + Math.sin(a) * r], p = this.luogo(q); if (this.ingombro(p) > m * PASSO && this.nelMondo(p, id, 1.62 + m * PASSO) && presi.every((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) > 34 || (o[0] === q[0] && o[1] === q[1]))) return q; } return null; }
+  libero(p, r = 0.1) { return this.ingombro(p) > r && this.ostacoli.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.r + r); }
   // turisti a passeggio sul marciapiede
   passanti() {
     ['#ff6f61', '#2fa7a0', '#7a5cd6', '#ffb02e', '#3f8fe0', '#e85d9c', '#57a05a', '#c8553d'].forEach((c, i) => { const o = M.omino({ corpo: c, gonna: i % 2, capelli: ['#5b3a1e', '#e0b04a', '#2b2b33', '#a8482a'][i % 4], pelle: ['#f2c29b', '#c98a5c', '#8a5a3a', '#f6d2b3'][(i * 3) % 4], cappello: [null, 'paglia', null, 'lana'][i % 4] }); o.traverse((m) => (m.castShadow = false)); this.s.add(o); const lato = i % 2 ? 1 : -1, v = (0.16 + (i % 3) * 0.05) * (i % 4 < 2 ? 1 : -1), s0 = i * 3.9;
@@ -215,8 +231,8 @@ export class Scena {
     this.ombra();
   }
   piazzaAuto(a, c, i) { if (c < 0) { const p = this.luogo([-45, 545 + i * 48]); a.position.set(p.x, 0.14, p.z); a.rotation.y = Math.PI / 2; } else { const p = this.casella(c); a.position.set(p.x, 0.19, p.z); a.rotation.y = this.rotta(c + 0.5); } }
-  mettiEdificio(id, i) { const o = this.posaIn(M.edificio(id, i), posto(id).edifici[i], 0.17); (this.pezzi[id] ||= []).push(o); this.piazzole[id][i].visible = false; o.userData.edificio = i; this.s.add(o); return o; }
-  mettiParco(id) { const o = this.posaIn(M.parco(id), posto(id).parco); (this.pezzi[id] ||= []).push(o); this.s.add(o); if (id === 'parigi') this.vive.push(o.userData.v = () => (o.rotation.y += 0.006)); else this.gira(o, id); return o; }
+  mettiEdificio(id, i) { const o = this.suPiazza(M.edificio(id, i), M.piazzaDi(id, i)); (this.pezzi[id] ||= []).push(o); o.userData.edificio = i; this.s.add(o); return o; }
+  mettiParco(id) { const o = this.suPiazza(M.parco(id), parcoDi(id)); if (Math.abs(Math.sin(o.rotation.y)) > 0.7) o.rotation.y = 0; (this.pezzi[id] ||= []).push(o); this.s.add(o); if (id === 'parigi') this.vive.push(o.userData.v = () => (o.rotation.y += 0.006)); else this.gira(o, id); return o; }
   // le parti che girano: pale del mulino, grande ruota, giostra delle tazze
   gira(o, chi) { if (!M.GIRA[chi]) return; const [asse, y, v, f, z = 0] = M.GIRA[chi], q = crea(f); q.position.set(0, y, z); o.add(q); this.vive.push(o.userData.v = (t) => { q.rotation[asse] = t * v; }); }
   mettiIngresso(id, c, colore) { const fuori = CASELLE[c].fuori === id, o = this.posa(M.ingresso(colore), c + 0.5, (fuori ? 1 : -1) * (LARGA + 0.62), 0.2); this.togli(this.ingressi[c]); this.ingressi[c] = o; o.userData.id = id; this.s.add(o); return o; }
@@ -224,9 +240,9 @@ export class Scena {
   padrone(id, m, stato) {
     const col = m.di === null ? null : this.colori[m.di]; this.etichetta(id, col, m.edifici + (m.parco ? 1 : 0));
     this.pezzi[id] = (this.pezzi[id] || []).filter((o) => { if (o.userData.segno) this.togli(o); return !o.userData.segno; });
-    const casa = posto(id).edifici[0];
-    if (col && !m.edifici) { const b = this.posaIn(M.bandiera(col), casa, 0.2); b.userData.segno = 1; this.pezzi[id].push(b); this.s.add(b); }
-    if (col && m.edifici) [-0.85, 0.85].forEach((k, i) => { const o = this.posaIn(M.omino({ corpo: col, cappello: 'fattorino', gonna: !!i, capelli: i ? '#c98a2a' : '#3b2a1e' }), casa); const q = this.davanti(casa, k, 1.6); o.position.set(q.x, 0.14, q.z); o.userData.segno = 1; this.pezzi[id].push(o); this.s.add(o); });
+    const casa = piazze(id)[0];
+    if (col && !m.edifici) { const b = this.suPiazza(M.bandiera(col), casa, 0.2); b.userData.segno = 1; this.pezzi[id].push(b); this.s.add(b); }
+    if (col && m.edifici) [-0.85, 0.85].forEach((k, i) => { const o = this.suPiazza(M.omino({ corpo: col, cappello: 'fattorino', gonna: !!i, capelli: i ? '#c98a2a' : '#3b2a1e' }), casa); const q = this.davanti(casa, k * 0.8, 0.2); o.position.set(q.x, 0.14, q.z); o.userData.segno = 1; this.pezzi[id].push(o); this.s.add(o); });
     if (stato) for (const c in this.ingressi) if (this.ingressi[c].userData.id === id && col) this.mettiIngresso(id, +c, col);
     this.ombra();
   }
@@ -251,7 +267,7 @@ export class Scena {
   }
   // l'ospite scende dall'auto, entra, e passano le notti
   async soggiorno(p, id, notti, dopoNotte) {
-    const a = this.auto[p], arrivo = this.davanti(posto(id).edifici[0], 0, 1.35), c = a.position.clone(); this.guarda(arrivo.clone().lerp(c, 0.35), 18);
+    const a = this.auto[p], arrivo = this.davanti(piazze(id)[0], 0, 0.2), c = a.position.clone(); this.guarda(arrivo.clone().lerp(c, 0.35), 18);
     this.ospite = M.omino({ corpo: this.colori[p], valigia: '#8a5a34', cappello: 'paglia' }); this.s.add(this.ospite); const o = this.ospite;
     await this.tempo(1.5, (t) => { o.position.set(lerp(c.x, arrivo.x, t), 0.18 + Math.abs(Math.sin(t * 22)) * 0.12, lerp(c.z, arrivo.z, t)); o.rotation.y = Math.atan2(arrivo.x - c.x, arrivo.z - c.z); this.ombra(); });
     o.visible = false; for (let n = 1; n <= notti; n++) { await this.tempo(0.62, (t) => this.luce(dolce(Math.min(1, t * 1.6)))); dopoNotte(n); await this.tempo(0.5, () => {}); await this.tempo(0.42, (t) => this.luce(1 - dolce(t))); }

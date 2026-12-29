@@ -16,6 +16,8 @@ Usa [three.js](https://threejs.org) 0.170.0 (licenza MIT), caricato da jsDelivr.
 
 Si sceglie dal menu: "Il mondo degli alberghi" o "Alberg's Bay". Hanno la stessa strada, le stesse regole e gli stessi prezzi. In `js/dati.js` il campo `posto` dice quale terreno occupa ogni luogo; `js/modelli2.js` contiene gli edifici di Alberg's Bay e `js/tavola.js` la mappa.
 
+La pianta sta in `js/piante.js`, cioè posizione, misura e numero di ogni piazzola, dei parchi giochi, della Banca e del Comune. È la stessa del cartellone stampato: si cambia solo qui, e palazzi e percorsi a piedi si adattano.
+
 ## Animali e grafica
 
 - `js/animali.js`: le forme degli animali, dove vivono, come si muovono e le curiosità da toccare.

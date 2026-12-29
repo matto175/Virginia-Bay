@@ -1,6 +1,6 @@
 // Attrezzi per costruire i modellini: tanti solidi semplici fusi in un solo oggetto colorato.
 import * as THREE from 'three';
-import { vesti, acquaViva, tipoDi } from './materie.js';
+import { vesti, acquaViva, tipoDi, T } from './materie.js';
 
 export const MAT = {
   solido: vesti(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 })),
@@ -41,6 +41,7 @@ export class Kit {
     f(this); this.m = this.pila.pop(); return this;
   }
   metti(geo, colore, x, y, z, sx, sy, sz, o = {}) {
+    if (this.scoperchiato && ([T.tegole, T.ardesia, T.paglia, T.neve].includes(o.tipo ?? tipoDi(colore)) || (o.rx && Math.abs(o.rx) < 1.3 && sx > 1))) return this; // senza tetto: solo i muri
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0)), new THREE.Vector3(sx, sy, sz)).premultiply(this.m);
     this.parti[o.mat || 'solido'].push([geo, m, _c.set(colore).clone(), o.tipo ?? this.tipi[colore] ?? tipoDi(colore)]); return this;
   }
@@ -106,7 +107,7 @@ export class Kit {
     return g;
   }
 }
-export const crea = (f) => { const k = new Kit(); f(k); return k.oggetto(); };
+export const crea = (f, scoperchiato = false) => { const k = new Kit(); k.scoperchiato = scoperchiato; f(k); return k.oggetto(); };
 const quadra = (a) => { const g = new THREE.CylinderGeometry(a, 1, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(); g.computeVertexNormals(); return g; };
 crea.quadro = quadra(0.84);      // tetto tronco (lato = raggio per 1.414)
 crea.quadroAlto = quadra(0.8);
