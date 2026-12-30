@@ -1,6 +1,7 @@
 // La pianta del gioco: posizione, misura e numero di ogni piazzola. È la stessa del cartellone da stampare.
 // Unità = "passi" della mappa (y verso chi guarda). Cambiando un numero qui si spostano piazzola, palazzo e percorsi a piedi.
 import { STRADA } from './tavola.js';
+import { tavola } from './dati.js';
 const r = (x, y, w, h, a = 0) => ({ t: 'r', x, y, w, h, a }); // rettangolo, girato di a gradi in senso orario
 const esa = (x, y) => ({ t: 'e', x, y, w: 148, h: 128, a: 0 }); // esagono
 export const PIAZZE = { // la prima è quella dell'edificio principale
@@ -38,16 +39,17 @@ export function distanza(x, y, l) { let m = 1e9; for (let i = 0; i < l.length; i
 // Il centro del palazzo, e da che parte guarda: verso la strada, se davanti alla porta c'è posto.
 // g = giro in radianti (0 = verso chi guarda la mappa), w e d = larghezza della facciata e profondità.
 const CUBITO = 77 / Math.sin(R(71)) / 2;
+// Nel tabellone visto dal lato opposto (tavola.gira) le porte preferiscono l'altro verso.
 let ingombri = null;
 export function pianta(p) {
-  if (p.pianta) return p.pianta;
-  if (p.t === 'b') return (p.pianta = { x: p.x - CUBITO * Math.SQRT1_2, y: p.y - CUBITO * Math.SQRT1_2, g: Math.PI / 4, w: 2 * CUBITO, d: 2 * CUBITO, cubito: CUBITO, ala: p.w, largo: p.h });
+  const chiave = tavola.gira ? 'pianta2' : 'pianta', S = tavola.gira ? -1 : 1; if (p[chiave]) return p[chiave];
+  if (p.t === 'b') return (p[chiave] = { x: p.x - CUBITO * Math.SQRT1_2, y: p.y - CUBITO * Math.SQRT1_2, g: Math.PI / 4, w: 2 * CUBITO, d: 2 * CUBITO, cubito: CUBITO, ala: p.w, largo: p.h });
   ingombri ||= tuttePiazze().map(([, l]) => l); let meglio = null;
   let vx = 0, vy = 0, m = 1e9; for (const [x, y] of STRADA) { const d = Math.hypot(x - p.x, y - p.y); if (d < m) { m = d; vx = (x - p.x) / d; vy = (y - p.y) / d; } }
   const n = p.t === 'e' ? 6 : 4, mio = poligono(p); for (let k = 0; k < n; k++) {
     const g = -R(p.a) + (k * 2 * Math.PI) / n, x = Math.sin(g), y = Math.cos(g), w = p.t === 'e' ? 148 : k % 2 ? p.h : p.w, d = p.t === 'e' ? 128 : k % 2 ? p.w : p.h;
     let chiuso = 0; for (const s of [14, 26]) if (ingombri.some((l) => l[0][0] !== mio[0][0] && distanza(p.x + x * (d / 2 + s), p.y + y * (d / 2 + s), l) < 11)) chiuso++;
-    const voto = x * vx + y * vy + 0.35 * y - chiuso * 3; if (!meglio || voto > meglio.voto) meglio = { voto, x: p.x, y: p.y, g, w, d };
+    const voto = x * vx + y * vy + 0.35 * S * y - chiuso * 3; if (!meglio || voto > meglio.voto) meglio = { voto, x: p.x, y: p.y, g, w, d };
   }
-  return (p.pianta = meglio);
+  return (p[chiave] = meglio);
 }

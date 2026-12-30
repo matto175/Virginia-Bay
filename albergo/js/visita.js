@@ -13,7 +13,7 @@ const giro = (d) => { d = (d + Math.PI) % (Math.PI * 2); return (d < 0 ? d + Mat
 const RAGGIO = 0.15, VELOCE = 1.75, CELLA = 0.3;
 const LONTANO = V(0, 0, 300); // le stanze stanno fuori dall'isola, dove non si vedono
 export const TASTI = { ArrowUp: 'su', KeyW: 'su', ArrowDown: 'giu', KeyS: 'giu', ArrowLeft: 'sx', KeyA: 'sx', ArrowRight: 'dx', KeyD: 'dx' };
-const OSPITI = { parigi: 'barboncino', lapponia: 'husky', maldive: 'tartaruga', cina: 'pandaseduto', egitto: 'mau', sicilia: 'cirneco', massa: 'pecora', venezia: 'gatto', genova: 'gattorosso', rovaniemi: 'lepre', grecia: 'gattobianco', giappone: 'macaco', marrakech: 'gattobruno', fiabe: 'draghetto', londra: 'corgi', hawaii: 'nene' };
+const OSPITI = { parigi: 'barboncino', lapponia: 'husky', maldive: 'tartaruga', cina: 'pandaseduto', egitto: 'mau', sicilia: 'cirneco', massa: 'pecora', venezia: 'gatto', genova: 'gattorosso', rovaniemi: 'lepre', grecia: 'gattobianco', giappone: 'macaco', marrakech: 'gattobruno', fiabe: 'draghetto', londra: 'corgi', hawaii: 'nene', newyork: 'procione', finlandia: 'lepre', sicilia2: 'cirneco', cina2: 'pandaseduto', australia: 'koala', ancona: 'riccio', venezia2: 'gatto', maldive2: 'tartaruga' };
 
 // pupazzo con braccia e gambe che si muovono
 function camminatore() {
@@ -71,7 +71,7 @@ export class Visita {
   vai(dove) {
     if (this.stanza) this.chiudi(); this.volo = false; this.salto++; let p, verso;
     if (MONDI[dove]) { p = this.porta(dove); const c = this.centro(dove), q = V(p.x - c.x, 0, p.z - c.z).normalize(); p.addScaledVector(q, 0.9); verso = c; }
-    else { const o = { comune: this.s.com, banca: this.s.ban }[dove]; verso = o ? o.position.clone() : this.s.luogo(FONTANA); p = o ? V(o.position.x + Math.sin(o.rotation.y) * 2.1, 0, o.position.z + Math.cos(o.rotation.y) * 2.1) : V(verso.x, 0, verso.z + 2.6); }
+    else { const o = { comune: this.s.com, banca: this.s.ban }[dove]; verso = o ? o.position.clone() : this.s.luogo(FONTANA); p = o ? V(o.position.x + Math.sin(o.rotation.y) * 2.1, 0, o.position.z + Math.cos(o.rotation.y) * 2.1) : V(verso.x, 0, verso.z + 2.6 * this.s.S); }
     p = this.vicinoLibero(p); this.o.position.set(p.x, this.quota(p.x, p.z), p.z); this.yaw = this.o.rotation.y = Math.atan2(verso.x - p.x, verso.z - p.z); this.alto = 0.26; this.via = []; this.s.ombra();
   }
   tocca(raggio) {
@@ -157,7 +157,7 @@ export class Visita {
     const ins = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.406), new THREE.MeshBasicMaterial({ map: tex, transparent: true })); if (camera) ins.scale.setScalar(0.72); ins.position.set(camera ? -0.35 : -0.6, camera ? 1.45 : 1.72, -2.17); if (!camera) ins.position.x = -1.35; g.add(ins);
     this.s.s.add(g); this.stanza = { id, i, g, mobili, tex }; this.o.position.copy(LONTANO).add(V(0, 0.05, 1.85)); this.yaw = this.o.rotation.y = Math.PI; this.alto = 0.32; this.salto++; this.l = undefined; this.sole(LONTANO); this.s.ombra();
   }
-  sole(c) { const l = this.s.sole; l.position.set(-20 + c.x, 34 + c.y, 20 + c.z); l.target.position.copy(c); l.target.updateMatrixWorld(); }
+  sole(c) { const l = this.s.sole, S = c.z ? 1 : this.s.S; l.position.set(-20 * S + c.x, 34 + c.y, 20 * S + c.z); l.target.position.copy(c); l.target.updateMatrixWorld(); }
   chiudi() { this.s.togli(this.stanza.g); this.stanza.tex.dispose(); this.stanza = null; this.sole(V(0, 0, 0)); }
   esci() { if (!this.stanza) return; const { id, i } = this.stanza; this.chiudi(); const c = this.centro(id, i), v = V(this.fuori.x - c.x, 0, this.fuori.z - c.z).normalize(), p = this.vicinoLibero(this.fuori.clone().addScaledVector(v, 0.7)); this.o.position.set(p.x, this.quota(p.x, p.z), p.z); this.yaw = Math.atan2(-v.x, -v.z); this.o.rotation.y = this.yaw + Math.PI; this.alto = 0.26; this.salto++; this.via = []; this.l = undefined; this.s.ombra(); }
 }

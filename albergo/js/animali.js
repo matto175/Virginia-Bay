@@ -225,10 +225,24 @@ vec3 dpx = dFdx(vViewPosition), dpy = dFdy(vViewPosition); vec3 r1 = cross(dpy, 
 #include <opaque_fragment>`); };
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.userData.u = u; m.userData.specie = nome; m.userData.animale = true; return m;
 }
+// ---------- animali del terzo tabellone
+Object.assign(SPECIE, {
+  canguro(o) { const c = '#b87a4a', p = '#ecd8ba'; o.osso(c, [0, 0.52, -0.1], [0, 0.98, 0.08], 0.25, 0.15, { k: 0.14 }).osso(p, [0, 0.5, 0.05], [0, 0.88, 0.15], 0.18, 0.11, { k: 0.08 }).osso(c, [0, 1.0, 0.1], [0, 1.24, 0.17], 0.1, 0.075, { m: 'collo', k: 0.08 }).osso(c, [0, 1.32, 0.2], [0, 1.25, 0.42], 0.1, 0.05, { m: 'testa', k: 0.05 }).filo(c, [[0, 0.45, -0.26], [0, 0.18, -0.55], [0, 0.07, -0.95], [0, 0.09, -1.15]], 0.13, 0.035, { m: 'coda', k: 0.08 });
+    o.due((s) => { const g = { g: [s > 0 ? 0 : 0.6, 0.5, -0.06], k: 0.06 }; o.osso(c, [s * 0.05, 1.39, 0.17], [s * 0.1, 1.62, 0.12], 0.045, 0.022, { m: 'testa', k: 0.03, s: [1, 1, 0.5] }).osso(c, [s * 0.13, 0.95, 0.13], [s * 0.14, 0.74, 0.27], 0.05, 0.032).osso('#5a3a26', [s * 0.14, 0.73, 0.28], [s * 0.13, 0.68, 0.33], 0.035, 0.025).osso(c, [s * 0.17, 0.46, -0.08], [s * 0.19, 0.3, 0.14], 0.16, 0.085, g).osso(c, [s * 0.19, 0.3, 0.14], [s * 0.19, 0.08, -0.08], 0.07, 0.045, g).osso('#5a3a26', [s * 0.19, 0.045, -0.08], [s * 0.19, 0.04, 0.3], 0.045, 0.035, g); });
+    o.palla(c, [0, 0.79, 0.29], 0.085, { k: 0.02 }).osso(c, [0, 0.78, 0.33], [0, 0.76, 0.4], 0.05, 0.03, { k: 0.03 }).due((s) => o.osso(c, [s * 0.04, 0.86, 0.28], [s * 0.065, 0.96, 0.27], 0.025, 0.014, { k: 0.02 })); o.rigido(null, (k) => { for (const s of [-1, 1]) k.sfera('#17110d', s * 0.055, 0.81, 0.355, 0.014, { lati: 6 }); k.sfera('#2a1c16', 0, 0.765, 0.43, 0.014, { lati: 6 }); }); occhi(o, 0.075, 1.34, 0.28, 0.024); o.rigido('testa', (k) => k.sfera('#2a1c16', 0, 1.265, 0.465, 0.024, { lati: 8 })); return { perni: { collo: [1.0, 0.1], coda: [0.46, -0.26] } }; },
+  koala(o) { const c = '#9a9ca3', b = '#f0eeea'; o.osso(c, [0, 0.32, -0.04], [0, 0.66, 0], 0.32, 0.24, { k: 0.2 }).osso(b, [0, 0.36, 0.1], [0, 0.62, 0.1], 0.22, 0.17, { k: 0.08 }).palla(c, [0, 1.02, 0.04], 0.27, { m: 'testa', k: 0.05, s: [1.1, 0.95, 1] }).osso('#b4b6bc', [0, 0.95, 0.2], [0, 0.93, 0.27], 0.12, 0.09, { m: 'testa', k: 0.06 }).due((s) => { o.palla(c, [s * 0.31, 1.2, 0], 0.15, { m: 'testa', k: 0.03, s: [1, 1, 0.55] }).palla('#f3e4e4', [s * 0.31, 1.19, 0.06], 0.095, { m: 'testa', k: 0.02, s: [1, 1, 0.5] }).osso(c, [s * 0.2, 0.18, 0.1], [s * 0.27, 0.12, 0.36], 0.14, 0.1).osso(c, [s * 0.24, 0.68, 0.04], [s * 0.26, 0.5, 0.26], 0.1, 0.075).osso('#55575e', [s * 0.26, 0.48, 0.28], [s * 0.2, 0.46, 0.34], 0.065, 0.055); }); o.lana = (x, y, z) => (Math.abs(x) > 0.2 && y > 1.05 ? 0.03 * rumore(x * 26, y * 26, z * 26) : 0); occhi(o, 0.12, 1.06, 0.27, 0.028); o.rigido('testa', (k) => k.sfera('#22222b', 0, 1.0, 0.31, 0.065, { sy: 1.45, sz: 0.7, lati: 12 })); return { perni: { collo: [0.8, 0.02] } }; },
+  emu(o) { return uccellone(o, { c: '#5f4d3e', ali: '#4e3f33', coda: '#4e3f33', cc: '#4a3d36', ct: '#4f7389', zampe: '#6b5c4a', becco: '#2f2a28', h: 0.86, r: 0.29, l: 0.32, codal: 0.1, w: 0.1, rz: 0.028, collo: [[0, 0.98, 0.26], [0, 1.22, 0.4], [0, 1.46, 0.4], [0, 1.66, 0.42]], rn: [0.12, 0.05], rt: 0.08, bl: 0.12, br: 0.03, or: 0.018, iride: '#d8842a' }); },
+  procione(o) { const b = quadrupede(o, { corpo: '#8b8781', pancia: '#c9c3ba', zampe: '#6b6762', piedi: '#2c2a29', muso: '#f1ede6', ys: 0.46, ya: 0.52, zs: 0.3, za: -0.32, rc: 0.2, rm: 0.23, ra: 0.23, w: 0.12, rg: 0.1, rp: 0.05, rz: 0.058, T: [0, 0.72, 0.52], M: [0, 0.64, 0.74], n1: 0.17, n2: 0.14, rt: 0.17, rmz: 0.045, or: 0.028, ox: 0.5, oy: 0.12, occhio: 0.6, orecchie: { l: 0.07, r: 0.07, x: 0.85, dx: 0.6, c: '#d8d3ca', punta: 0.6 }, coda: { p: [[0, 0.56, -0.5], [0, 0.46, -0.74], [0, 0.42, -0.98], [0.06, 0.48, -1.18]], r: [0.085, 0.09] } }); b.tinta = (x, y, z, c, n, u) => { if (u.m === 'coda' && Math.sin(z * 24) > 0.1) mix(c, N, 0.85); if (z > 0.54 && Math.abs(y - 0.7) < 0.045 && Math.abs(x) > 0.035) mix(c, N, 0.9); }; return b; },
+});
 export const SPECIE_TUTTE = Object.keys(SPECIE);
 
 // ---------- chi vive dove. [specie, x, y (sulla mappa di tavola.js), scala, raggio della passeggiata, nota]
 const BRANCO = {
+  newyork: [['procione', 1010, 205, 0.55, 0.9], ['procione', 1235, 165, 0.5, 0.9], ['scoiattolo', 1420, 170, 0.56, 0.9], ['scoiattolo', 1230, 40, 0.5, 0.9], ['piccione', 1400, 290, 0.34, 0.7], ['piccione', 1240, 50, 0.34, 0.7], ['piccione', 1205, 340, 0.36, 0.6]],
+  finlandia: [['renna', 80, 960, 0.68, 1.2], ['alce', -35, 930, 0.72, 0.9], ['renna', 300, 1180, 0.66, 1], ['lepre', 265, 1060, 0.6, 0.9], ['lepre', 120, 1100, 0.55, 0.9], ['orso', 270, 1290, 0.66, 0.9], ['gufo', 130, 860, 0.55, 0]],
+  sicilia2: [['asino', 225, 140, 0.6, 0.8], ['capra', 60, 260, 0.52, 0.8], ['capra', -60, 330, 0.5, 0.8], ['cirneco', 415, 130, 0.5, 0.8], ['fenicottero', 30, 30, 0.62, 0.5], ['fenicottero', 60, 60, 0.56, 0.5]],
+  australia: [['canguro', 760, 880, 0.72, 1.1], ['canguro', 730, 1040, 0.62, 1], ['emu', 960, 1220, 0.55, 0.9], ['koala', 960, 930, 0.55, 0], ['koala', 640, 1310, 0.5, 0], ['canguro', 640, 1230, 0.68, 0.9]],
+  ancona: [['capriolo', 1130, 800, 0.6, 0.9], ['riccio', 1090, 645, 0.6, 0.9], ['riccio', 1130, 690, 0.45, 0.8], ['istrice', 1285, 600, 0.52, 0.7], ['gabbiano', 975, 475, 0.46, 0.5], ['gabbiano', 1010, 480, 0.42, 0.5]],
   genova: [['gabbiano', 1010, 205, 0.46, 0.9], ['gattorosso', 1235, 165, 0.42, 0.9], ['cinghiale', 1420, 170, 0.58, 0.9], ['cinghialino', 1450, 200, 0.28, 0.9], ['cinghialino', 1400, 210, 0.27, 0.9], ['riccio', 1230, 40, 0.6, 0.8], ['piccione', 1205, 340, 0.36, 0.6], ['piccione', 1050, 130, 0.34, 0.7]],
   rovaniemi: [['renna', 80, 960, 0.68, 1.2], ['renna', 300, 1180, 0.72, 1], ['alce', -35, 930, 0.72, 0.9], ['husky', 270, 1290, 0.55, 0.9], ['lepre', 265, 1060, 0.6, 0.9], ['lepre', 120, 1100, 0.55, 0.9], ['gufo', 130, 860, 0.55, 0]],
   grecia: [['capretta', 225, 140, 0.55, 0.8], ['gattobianco', 60, 220, 0.42, 0.8], ['asinogreco', 415, 75, 0.6, 0.7], ['pellicano', 235, 80, 0.6, 0.6], ['caretta', -72, 160, 0.7, 0.45, 'nuota'], ['caretta', 330, -65, 0.62, 0.5, 'nuota']],
@@ -245,7 +259,10 @@ const BRANCO = {
   sicilia: [['asino', 1095, 610, 0.62, 0.8], ['capra', 1285, 600, 0.55, 0.6], ['capra', 1130, 800, 0.55, 0.9], ['cirneco', 1090, 645, 0.52, 0.9], ['fenicottero', 975, 475, 0.66, 0.5], ['fenicottero', 1010, 480, 0.6, 0.5]],
   massa: [['cinghiale', 450, 720, 0.6, 0.9], ['cinghialino', 480, 700, 0.3, 0.9], ['cinghialino', 440, 750, 0.27, 0.9], ['istrice', 700, 690, 0.52, 0.8], ['pecora', 860, 590, 0.58, 0.8], ['pecora', 880, 640, 0.52, 0.8], ['capriolo', 560, 860, 0.62, 0.8]],
   venezia: [['gabbiano', 1150, 1060, 0.46, 0.8], ['gabbiano', 1500, 1110, 0.46, 0.7], ['garzetta', 1080, 1190, 0.6, 0.5], ['gatto', 1160, 1010, 0.42, 0.9], ['piccione', 1330, 1010, 0.34, 0.7], ['piccione', 1345, 1080, 0.34, 0.6]],
+  venezia2: [['gatto', 450, 720, 0.42, 0.9], ['gabbiano', 700, 690, 0.46, 0.8], ['garzetta', 560, 860, 0.6, 0.5], ['piccione', 860, 590, 0.34, 0.7], ['piccione', 880, 640, 0.34, 0.6], ['piccione', 480, 700, 0.34, 0.6]],
+  maldive2: [['granchio', 1160, 1010, 0.42, 0.9], ['granchio', 1500, 1110, 0.4, 0.8], ['airone', 1080, 1190, 0.62, 0.6], ['tartaruga', 1330, 1010, 0.66, 0.6], ['tartaruga', 1345, 1290, 0.72, 0.6]],
 };
+BRANCO.cina2 = BRANCO.cina;
 const CIBO = new Set(['alce', 'lepre', 'sika', 'capretta', 'asinogreco', 'asinello', 'nene', 'cicogna', 'riccio', 'unicorno', 'coniglio', 'scoiattolo', 'corvo', 'cigno', 'renna', 'pecora', 'asino', 'capra', 'capriolo', 'cinghiale', 'cinghialino', 'gallo', 'piccione', 'ibis', 'gru', 'airone', 'garzetta', 'fenicottero', 'dromedario', 'orso', 'istrice']);
 const PASSO = { caretta: 0.1, riccio: 0.16, ranocchio: 0.12, foca: 0, tartaruga: 0.1, coccodrillo: 0.1, granchio: 0.3, istrice: 0.18, panda: 0.2, orso: 0.24 };
 export class Branco {
@@ -281,6 +298,10 @@ export function stormo(scena) {
 
 // ---------- schede da toccare
 export const CURIOSITA = {
+  canguro: ['Canguro', 'Può saltare più di otto metri. Il piccolo cresce al caldo nel marsupio della mamma.'],
+  koala: ['Koala', 'Dorme fino a venti ore al giorno e mangia quasi solo foglie di eucalipto.'],
+  emu: ['Emù', 'È un uccello alto quasi come un adulto. Non vola, ma corre velocissimo. Le uova le cova il papà.'],
+  procione: ['Procione', 'Ha una mascherina nera sugli occhi. Vive anche nei parchi di New York e apre i cestini con le zampe.'],
   gattorosso: ['Gatto del porto', 'I marinai portavano i gatti sulle navi, perché tenevano lontani i topi.'],
   gattobianco: ['Gatto delle isole', 'Dorme anche quindici ore al giorno, meglio se al sole su un muretto.'],
   gattobruno: ['Gatto del mercato', 'Con i baffi capisce se un passaggio è troppo stretto per lui.'],

@@ -44,7 +44,7 @@ body:not(.in-menu) #menu { display: none; }
 body.bay #menu h1 { font-size: clamp(60px, 10vh, 92px); white-space: nowrap; line-height: 1.12; margin-bottom: -6px; }
 #titolo .l0 { color: #c79bff; } #titolo .l1 { color: #ecd6ff; } #titolo .l2 { color: #ffd23a; } #titolo .l3 { color: #8cc4ff; }
 #tavole-scelta { border: 0; padding: 0; margin: clamp(8px, 1.6vh, 18px) 0 10px; } #tavole-scelta legend { padding: 0 0 6px; }
-#tavole { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#tavole { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #tavole .mondi3 { grid-column: 1 / -1; }
 #tavole label { cursor: pointer; border-radius: 16px; } #tavole input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #tavole span { display: block; height: 100%; padding: 9px 12px 10px; border-radius: 16px; background: var(--mare3); border: 3px solid transparent; }
 #tavole b { display: block; font-size: 17px; line-height: 1.2; } #tavole small { display: block; font-size: 14px; line-height: 1.25; margin-top: 3px; }
@@ -154,3 +154,7 @@ tr.ora td { background: #ffe9a3; font-weight: 900; }
   #menu, #barra, #avviso, #animale, #pannello, #visita, dialog { zoom: 1.6; }
   #pannello { max-height: 36vh; } .mappa { width: min(100%, calc((62dvh - 210px) * 1.137)); } #attesa { left: 768px; font-size: 34px; }
 }
+/* terzo tabellone */
+body.mondi3 { --mare: #0d5f73; --mare2: #094757; --mare3: #17798f; --notte: #083a48; --linea: #cfe3e6; background: #b4e4fa; }
+body.mondi3 #menu h1 { font-size: min(54px, 12vw, 9vh); white-space: nowrap; line-height: 1.15; }
+#barra nav .spicca { background: var(--oro); color: var(--notte); border-color: #fff; }

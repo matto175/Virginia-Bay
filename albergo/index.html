@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Albergo, il mondo degli alberghi</title>
-<meta name="claude:search" content="Gioco da tavolo in 3D da giocare in famiglia sullo stesso schermo, da 2 a 4 giocatori anche contro il computer. Si gira in auto su un'isola con otto mondi, scelta tra due tabelloni, si comprano terreni, si costruiscono alberghi, si mettono ingressi e si fanno pagare le notti agli ospiti. Colori vivaci, edifici in miniatura, giorno e notte. Simile ai giochi di compravendita di alberghi.">
+<meta name="claude:search" content="Gioco da tavolo in 3D da giocare in famiglia sullo stesso schermo, da 2 a 4 giocatori anche contro il computer. Si gira in auto su un'isola con otto mondi, scelta tra tre tabelloni, si comprano terreni, si costruiscono alberghi, si mettono ingressi e si fanno pagare le notti agli ospiti. Colori vivaci, edifici in miniatura, giorno e notte. Simile ai giochi di compravendita di alberghi.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Nunito:wght@600;800;900&display=swap">
@@ -16,6 +16,7 @@
 <header id="barra" hidden>
   <div id="giocatori"></div>
   <nav aria-label="Comandi">
+    <button id="b-salva" class="spicca" title="Metti da parte la partita e riprendila quando vuoi">Salva</button>
     <button id="b-vista" title="Vedi tutta l'isola">Isola</button>
     <button id="b-mappa" title="Scegli un luogo e vacci subito">Mappa</button>
     <button id="b-visita" title="Cammina sull'isola ed entra negli alberghi">A piedi</button>
@@ -26,7 +27,6 @@
     <button id="b-grafica" aria-pressed="true" title="Grafica alta: ombre, bagliori e più erba. Spegnila se il gioco va a scatti">Grafica</button>
     <button id="b-suono" aria-pressed="true" title="Dado, macchine, campanelli">Suoni</button>
     <button id="b-musica" aria-pressed="true" title="Una musica per ogni luogo">Musica</button>
-    <button id="b-salva" title="Metti da parte la partita e riprendila quando vuoi">Salva</button>
     <button id="b-esci">Menu</button>
   </nav>
 </header>
@@ -46,7 +46,7 @@
       <label><input type="radio" name="durata" id="d-breve" value="12"><span>Breve, 12 giri</span></label>
       <label><input type="radio" name="durata" id="d-intera" value="0" checked><span>Intera, fino all'ultimo</span></label>
     </fieldset>
-    <div class="fila"><button class="grande" id="b-gioca">Gioca</button><button type="button" id="b-continua" hidden>Continua la partita</button><button type="button" id="b-salvate" hidden>Partite salvate</button><button type="button" id="b-esplora">Visita l'isola</button><button type="button" id="b-regole2">Come si gioca</button></div>
+    <div class="fila"><button class="grande" id="b-gioca">Gioca</button><button type="button" id="b-continua" hidden>Continua la partita</button><button type="button" id="b-salvate">Partite salvate</button><button type="button" id="b-esplora">Visita l'isola</button><button type="button" id="b-regole2">Come si gioca</button></div>
   </form>
 </main>
 

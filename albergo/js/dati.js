@@ -47,12 +47,26 @@ const SECONDO = {
   hawaii:    su('venezia',  { nome: 'Hawaii', dove: 'alle Hawaii', albergo: 'Villaggio Ibisco', colore: '#1fa88e', pezzi: ['Grande Capanna Ibisco', 'Capanna del Surf', 'Capanna delle Onde', 'Capanna del Vulcano', 'Capanna della Tartaruga'], parcoNome: "l'onda dei surfisti" }),
 };
 
-// I due tabelloni. MONDI e CASELLE contengono sempre quello scelto.
+// Terzo tabellone, revisione del 30/12: stessa pianta vista dal lato opposto (gira: true), otto luoghi scelti dai ragazzi.
+// "paese" sposta e rimpicciolisce il paesaggio, se quello del posto non va bene: [x, y, scala]
+const TERZO = {
+  maldive2:   su('venezia',  { nome: 'Maldive', dove: 'alle Maldive', albergo: 'Atollo Conchiglia', colore: '#18b6a4', pezzi: ['Capanna Regina', 'Capanna del Corallo', 'Capanna della Tartaruga', 'Capanna della Manta', 'Capanna delle Stelle Marine'], parcoNome: 'lo scivolo nella laguna' }),
+  australia:  su('egitto',   { nome: 'Australia', dove: 'in Australia', albergo: 'Fattoria del Canguro', colore: '#e0803a', pezzi: ['Fattoria del Canguro', 'Casa del Koala', 'Casa del Surf'], parcoNome: 'il giardino dei koala' }),
+  finlandia:  su('lapponia', { nome: 'Finlandia', dove: 'in Finlandia', albergo: 'Baita dei Mille Laghi', colore: '#5bb8d6', pezzi: ['Baita dei Mille Laghi', 'Casa della Sauna', 'Casa dei Mirtilli'], parcoNome: 'la pista di ghiaccio' }),
+  sicilia2:   su('maldive',  { nome: 'Sicilia', dove: 'in Sicilia', albergo: 'Villa dei Limoni', colore: '#e2c21f', pezzi: ['Villa dei Limoni'], parcoNome: 'il teatro dei pupi', paese: [160, -14, 0.62] }),
+  newyork:    su('parigi',   { nome: 'New York', dove: 'a New York', albergo: 'Grattacielo delle Stelle', colore: '#3f6fc9', pezzi: ['Grattacielo delle Stelle', 'Palazzo dei Taxi Gialli', 'Casa dei Mattoni Rossi', 'Teatro delle Luci'], parcoNome: 'il luna park' }),
+  ancona:     su('sicilia',  { nome: 'Ancona', dove: 'ad Ancona', albergo: 'Hotel del Conero', colore: '#7fa650', pezzi: ['Hotel del Conero', 'Casa del Faro', 'Casa dei Pescatori', 'Casa dei Girasoli'], parcoNome: 'la spiaggia delle Due Sorelle' }),
+  venezia2:   su('massa',    { nome: 'Venezia', dove: 'a Venezia', albergo: 'Palazzo delle Gondole', colore: '#e27d9a', pezzi: PRIMO.venezia.pezzi, parcoNome: 'il molo delle gondole' }),
+  cina2:      su('cina',     { nome: 'Cina', dove: 'in Cina', albergo: PRIMO.cina.albergo, colore: '#d9432f', pezzi: PRIMO.cina.pezzi, parcoNome: PRIMO.cina.parcoNome }),
+};
+
+// I tre tabelloni. MONDI e CASELLE contengono sempre quello scelto.
 export const TABELLONI = {
   mondi: { nome: 'Il mondo degli alberghi', titolo: 'Albergo', luoghi: 'Parigi, Cina, Egitto, Venezia…', mondi: PRIMO, auto: [{ nome: 'rossa', c: '#d8202a', i: '#fff' }, { nome: 'gialla', c: '#ffc61a', i: '#17324a' }, { nome: 'blu', c: '#2368d8', i: '#fff' }, { nome: 'bianca', c: '#f4f6fa', i: '#17324a' }] },
   bay:   { nome: "Alberg's Bay", titolo: "Alberg's Bay", luoghi: 'Hawaii, Giappone, Londra, le Fiabe…', mondi: SECONDO, auto: [{ nome: 'viola', c: '#7434c4', i: '#fff' }, { nome: 'lilla', c: '#cfa6f2', i: '#3a1d63' }, { nome: 'gialla', c: '#ffc61a', i: '#17324a' }, { nome: 'blu', c: '#2368d8', i: '#fff' }] },
+  mondi3: { nome: 'Il mondo degli alberghi, 30 dicembre', titolo: 'Il mondo degli alberghi', luoghi: 'New York, Australia, Ancona, Finlandia…', mondi: TERZO, gira: true, auto: [{ nome: 'azzurra', c: '#4fb4ee', i: '#17324a' }, { nome: 'verde acqua', c: '#1fbfa6', i: '#17324a' }, { nome: 'gialla', c: '#ffc61a', i: '#17324a' }, { nome: 'viola', c: '#7434c4', i: '#fff' }] },
 };
-export const MONDI = {}, tavola = { nome: null, edizione: EDIZIONE };
+export const MONDI = {}, tavola = { nome: null, edizione: EDIZIONE, gira: false };
 
 // Tipi: V vendita, P permesso, I ingresso in regalo, R edificio in regalo, F partenza (nessuna azione)
 const T = 'FPVPVPIPVVRVPVPVPVIPVVPVRPPPVIP';
@@ -62,7 +76,7 @@ const dentro = (i) => (tra(i, 1, 6) ? 'cina' : tra(i, 11, 20) ? 'sicilia' : tra(
 export const CASELLE = [...T].map((tipo) => ({ tipo, fuori: null, dentro: null }));
 export const chiSta = (posto) => Object.keys(MONDI).find((id) => MONDI[id].posto === posto) || null;
 export function scegliTabellone(nome, edizione = EDIZIONE) {
-  tavola.nome = TABELLONI[nome] ? nome : 'mondi'; tavola.edizione = edizione;
+  tavola.nome = TABELLONI[nome] ? nome : 'mondi'; tavola.edizione = edizione; tavola.gira = !!TABELLONI[tavola.nome].gira; // gira: la mappa si guarda dal lato opposto
   for (const id in MONDI) delete MONDI[id];
   for (const [id, m] of Object.entries(TABELLONI[tavola.nome].mondi)) { const v = { ...m, ...(edizione === 1 ? PRIMA[m.posto] : {}) }; MONDI[id] = { ...v, pezzi: v.pezzi.slice(0, v.edifici.length) }; }
   CASELLE.forEach((c, i) => { c.fuori = chiSta(fuori(i)); c.dentro = chiSta(dentro(i)); });

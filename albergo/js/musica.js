@@ -56,7 +56,17 @@ export const BRANI = {
   hawaii: { bpm: 84, m: 8, voce: 'ukulele', base: 'bossa', forma: 'AABA', a: 'C C F G C G G C', b: 'F C F C F C G C',
     A: 'E5.4 G5.2 E5.2 | D5.6 C5.2 | A4.4 C5.2 E5.2 | D5.8 | E5.4 G5.2 C6.2 | B5.4 A5.4 | G5.2 F5.2 E5.2 D5.2 | C5.8',
     B: 'A5.4 C6.2 A5.2 | G5.8 | F5.4 A5.2 F5.2 | E5.8 | A5.4 C6.2 A5.2 | G5.4 E5.4 | D5.2 E5.2 F5.2 B4.2 | C5.8' },
+  newyork: { bpm: 120, m: 8, voce: 'fisarmonica', base: 'bossa', forma: 'AABA', a: 'C Am Dm G C Am G C', b: 'F C Dm G',
+    A: 'E5.1 G5.1 A5.1 G5.1 C6.2 A5.2 | G5.1 E5.1 C5.2 E5.4 | F5.1 A5.1 C6.1 A5.1 F5.2 D5.2 | G5.6 -.2 | E5.1 G5.1 A5.1 G5.1 C6.2 A5.2 | G5.1 E5.1 C5.2 A4.4 | D5.1 E5.1 F5.2 B4.2 D5.2 | C5.6 -.2',
+    B: 'A5.2 A5.1 G5.1 F5.4 | G5.2 G5.1 F5.1 E5.4 | D5.1 E5.1 F5.1 A5.1 D6.4 | B5.2 A5.2 G5.4' },
+  australia: { bpm: 104, m: 8, voce: 'flauto', base: 'passo', forma: 'AABA', a: 'G C G D G C D G', b: 'C G C D',
+    A: 'G5.2 B5.2 D6.2 B5.2 | C6.2 A5.2 E5.4 | D5.2 G5.2 B5.2 G5.2 | A5.6 -.2 | G5.2 B5.2 D6.2 B5.2 | C6.2 B5.2 A5.2 E5.2 | F#5.2 A5.2 C6.2 A5.2 | G5.6 -.2',
+    B: 'E5.1 G5.1 C6.2 E6.4 | D6.2 B5.2 G5.4 | E5.1 G5.1 C6.2 B5.2 A5.2 | D6.6 -.2' },
+  ancona: { bpm: 160, m: 6, voce: 'fisarmonica', base: 'passo', forma: 'AABB', a: 'D A D A D G A D', b: 'G D A D',
+    A: 'D5.1 F#5.1 A5.1 A5.2 F#5.1 | E5.1 A5.1 C#6.1 C#6.3 | D6.2 A5.1 F#5.2 D5.1 | E5.6 | D5.1 F#5.1 A5.1 A5.2 F#5.1 | G5.1 B5.1 D6.1 D6.3 | C#6.2 A5.1 E5.2 C#5.1 | D5.6',
+    B: 'B5.2 G5.1 B5.2 D6.1 | A5.2 F#5.1 D5.3 | E5.2 F#5.1 G5.2 E5.1 | F#5.3 D5.3' },
 };
+for (const [id, q] of [['finlandia', 'lapponia'], ['sicilia2', 'sicilia'], ['cina2', 'cina'], ['venezia2', 'venezia'], ['maldive2', 'maldive']]) BRANI[id] = BRANI[q]; // stesso luogo, stessa musica
 
 // ---------- dallo scritto alle note: [inizio in secondi, strumento, frequenza, durata, forza]
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

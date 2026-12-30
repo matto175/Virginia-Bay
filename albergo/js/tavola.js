@@ -32,7 +32,15 @@ export const DECORI = {
   cina: [['ciliegio', 300, 335, 0.9], ['ciliegio', 450, 325, 0.8], ['ciliegio', 545, 350, 0.8], ['lanterna', 318, 455, 1], ['lanterna', 440, 465, 1], ['bambu', 535, 520, 1], ['bambu', 195, 520, 0.9]],
   massa: [['ulivo', 430, 945, 0.9], ['ulivo', 730, 625, 0.9], ['ulivo', 890, 700, 1], ['ulivo', 560, 690, 1], ['cipresso', 650, 420, 1], ['cipresso', 850, 415, 1], ['cipresso', 435, 760, 1], ['girasoli', 600, 880, 1.5], ['girasoli', 470, 690, 1.5], ['rose', 700, 660, 1.4]],
 };
+// terzo tabellone: stessi punti del posto che occupa, con le piante del luogo nuovo
+const come = (id, cambi, ...altri) => [...DECORI[id].map(([n, ...r]) => [cambi[n] || n, ...r]), ...altri];
+Object.assign(DECORI, {
+  newyork: come('parigi', { rose: 'lampione', lampione: 'idrante' }), finlandia: come('lapponia', {}, ['betulla', 160, 1110, 1], ['betulla', -60, 900, 1.1]), sicilia2: come('maldive', { palma: 'limone', ombrellone: 'arancio' }, ['girasoli', 300, 60, 1.4]), cina2: DECORI.cina,
+  australia: come('egitto', { palma: 'eucalipto' }, ['eucalipto', 640, 1190, 0.9]), ancona: come('sicilia', { limone: 'ulivo', arancio: 'cipresso' }), maldive2: come('hawaii', { ibisco: 'palma' }),
+  venezia2: [['campanile', 880, 690, 0.8], ['lampione', 700, 700, 1], ['lampione', 850, 600, 1], ['lampione', 435, 760, 1], ['lampione', 430, 950, 1], ['lampione', 650, 420, 1], ['lampione', 850, 415, 1], ['rose', 600, 880, 1.5], ['rose', 470, 690, 1.5], ['rose', 700, 660, 1.4]],
+});
 export const RONDA = {
   mondi: { delfini: [-235, 90], manta: [130, -215], aurora: [330, -330], stormi: [['gabbianoinvolo', 1400, 1120, 4, 4.6, 3.4, 0.55], ['gabbianoinvolo', 100, 0, 2, 4, 3, 0.5], ['colomboinvolo', 1200, 140, 5, 5, 2.6, 0.42]] },
   bay: { delfini: [-235, 90], balena: [1790, 1010], aurora: [330, -330], stormi: [['gabbianoinvolo', 1500, 60, 4, 5, 3.4, 0.55], ['gabbianoinvolo', 100, 0, 2, 4, 3, 0.5], ['colomboinvolo', 1190, 140, 4, 5, 2.6, 0.42]] },
+  mondi3: { delfini: [-235, 90], manta: [1770, 1040], aurora: [240, 1640], stormi: [['gabbianoinvolo', 1200, 650, 3, 4.6, 3, 0.5], ['gabbianoinvolo', 1400, 1120, 3, 4.4, 3.2, 0.5], ['colomboinvolo', 1200, 140, 5, 6, 2.6, 0.42]] },
 };

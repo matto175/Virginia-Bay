@@ -67,7 +67,7 @@ for (const [n, giri] of [[2, 0], [3, 0], [4, 0], [2, 12], [4, 12]]) {
   console.log(`${n} giocatori, giri ${giri || 'senza limite'}: turni mediani ${turni[750]}, 90% entro ${turni[1350]}, max ${turni[1499]}, infinite ${lunghe}, vittorie ${vince}`, giri ? '' : presi);
 }
 await prova('livelli: il difficile batte il normale, il normale batte il facile, senza bloccarsi', async () => {
-  for (const tav of ['mondi', 'bay']) { scegliTabellone(tav);
+  for (const tav of ['mondi', 'bay', 'mondi3']) { scegliTabellone(tav);
     for (const [bravo, meno] of [['difficile', 'normale'], ['normale', 'facile']]) {
       let v = 0, fatte = 0;
       for (let k = 0; k < 600; k++) { let t = 0; const st = nuovoStato(nomi(2)), p = new Partita(st, { scegli: async (q, d) => { st.livello = q === k % 2 ? bravo : meno; return decide(p, q, d); }, evento: async (e) => { if (e === 'turno' && ++t > 3000) { st.fine = true; st.vincitore = -1; } } }); await p.gioca(); if (st.vincitore >= 0) { fatte++; v += st.vincitore === k % 2; } }
@@ -76,6 +76,14 @@ await prova('livelli: il difficile batte il normale, il normale batte il facile,
   scegliTabellone('mondi');
 });
 await prova('una partita salvata senza livello continua come normale', async () => { const st = nuovoStato(nomi(2)); delete st.livello; const p = new Partita(st, { scegli: async (q, d) => decide(p, q, d), evento: async () => {} }); await p.gioca(); assert(st.fine); });
+await prova('terzo tabellone: stesse caselle e prezzi, luoghi dei ragazzi, e gli altri due non cambiano', async () => {
+  const { pianta } = await import('../js/piante.js'), foto = () => JSON.stringify([CASELLE, MONDI, Object.values(PIAZZE).flat().map(pianta)]);
+  scegliTabellone('mondi'); const uno = foto(); scegliTabellone('bay'); const due = foto(); const { tavola } = await import('../js/dati.js'); assert(!tavola.gira);
+  scegliTabellone('mondi3'); assert(tavola.gira); const dove = { newyork: 'parigi', finlandia: 'lapponia', sicilia2: 'maldive', cina2: 'cina', australia: 'egitto', ancona: 'sicilia', venezia2: 'massa', maldive2: 'venezia' };
+  for (const id in dove) { assert.equal(MONDI[id].posto, dove[id]); assert.equal(MONDI[id].pezzi.length, MONDI[id].edifici.length, id); assert.equal(PIAZZE[dove[id]].length, MONDI[id].pezzi.length); } assert.equal(Object.keys(MONDI).length, 8);
+  for (let k = 0; k < 300; k++) { const st = nuovoStato(nomi(4), { giri: 12 }), p = new Partita(st, { scegli: async (q, d) => sceltaComputer(p, q, d), evento: async () => {} }); await p.gioca(); assert(st.fine && st.tabellone === 'mondi3'); }
+  scegliTabellone('mondi'); assert.equal(foto(), uno); scegliTabellone('bay'); assert.equal(foto(), due); scegliTabellone('mondi');
+});
 await prova("Alberg's Bay: stesse caselle e stessi prezzi, luoghi diversi", async () => {
   const prima = CASELLE.map((c) => [c.tipo, c.fuori, c.dentro]), primo = TABELLONI.mondi.mondi; scegliTabellone('bay');
   assert.equal(Object.keys(MONDI).length, 8);
