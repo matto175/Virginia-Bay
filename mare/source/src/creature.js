@@ -64,7 +64,7 @@ export function pesce(o = {}) {
   two((s) => { b.eye(s * w * 0.62, h * 0.24, 0.33 * L, 0.075 * L * (o.eyeK || 1), [s, 0.1, 0.75], o.eye || 0x2a6ad0); b.ball(s * w * 0.66, -h * 0.1, 0.33 * L, [0.02 * L, 0.03 * L, 0.035 * L], 0xff8a90, { seg: 8 }); });
   b.tube([[-w * 0.5, -h * 0.1, 0.43 * L, 0.01 * L], [-w * 0.2, -h * 0.24, 0.487 * L, 0.018 * L], [w * 0.2, -h * 0.24, 0.487 * L, 0.018 * L], [w * 0.5, -h * 0.1, 0.43 * L, 0.01 * L]], o.lips || 0xd05048, { seg: 8, n: 5 });
   if (o.spikes) for (let i = 0; i < 90; i++) { const a = i * 2.4, q = 1 - 2 * (i + 0.5) / 90, r = sqrt1(q), n = [r * cos(a), q, r * sin(a)]; if (n[2] > 0.75) continue; b.tube([[n[0] * w * 0.95, n[1] * h * 0.95, n[2] * 0.36 * L, 0.014 * L], [n[0] * w * 1.22, n[1] * h * 1.22, n[2] * 0.44 * L, 0.001]], 0xfff0c0, { seg: 5, n: 1 }); }
-  if (o.glasses) two((s) => b.add(new T.TorusGeometry(0.1 * L, 0.012 * L, 8, 22), 0x3a2a20, { m: place(s * w * 0.9, h * 0.24, 0.37 * L, 0, s * 0.85) }));
+  if (o.glasses) two((s) => b.add(new T.TorusGeometry(0.1 * L, 0.012 * L, 8, 22), 0xffc23a, { m: place(s * w * 0.9, h * 0.24, 0.37 * L, 0, s * 0.85) }));
   const P = [1, -1].map((s) => { const q = new Make(); q.fin([[0, 0.03 * L], [0.1 * L, 0.07 * L], [0.22 * L, 0], [0.16 * L, -0.1 * L], [0.03 * L, -0.05 * L]], fc, { bow: 0.02 * L, e: o.glow || 0.05 }); const m = at(q.mesh(MAT.skin), s * w * 0.85, -h * 0.25, 0.16 * L); m.userData.s = s; return m; });
   const g = group(b.mesh(MAT.fish), ...P), ph = rnd() * 9; g.userData = { r: L * 0.6, tick(t) { for (const p of P) p.rotation.set(0, (p.userData.s > 0 ? 0.9 : PI - 0.9) + p.userData.s * 0.5 * sin(t * 5 + ph), 0); } }; return g;
 }

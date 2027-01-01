@@ -46,7 +46,7 @@ function persona(id, o, x, z, h, yaw, f) { metti(o, x, z, h, yaw); const [n, fra
 const npc = (id) => NPC.find((e) => e.id === id);
 function popola() {
   if (V) {
-    persona('ondina', Z.sirena({ hair: 0xff8a50, long: 0.75, eyes: 0x30a070, tail: 0x28b8b0, tail2: 0xb8ffe0, top: 0xffa0c8, s: 1.05 }), 3, 82, 2.2, 0.2);
+    persona('ondina', Z.sirena({ hair: 0x58b8e0, long: 0.75, eyes: 0x8a5a2a, tail: 0xffb050, tail2: 0xfff0b0, top: 0xffa0c8, s: 1.05 }), 3, 82, 2.2, 0.2);
     persona('regina', Z.sirena({ hair: 0xf4e8ff, long: 1.0, eyes: 0x7a50d0, tail: 0xa070e0, tail2: 0xffd0f4, top: 0xfff0f8, crown: 1, staff: 0xffe0ff, s: 1.6 }), 0, -71, 4.4, 0, () => regina());
     persona('lira', Z.sirena({ hair: 0x3a2a6a, long: 0.9, eyes: 0x3060c0, tail: 0xe8609a, tail2: 0xffd0b0, top: 0xffe070, skin: 0xd8a078, s: 1.25 }), -16, -60, 2.6, 0.5, () => offriCanzone());
     persona('corallina', Z.sirena({ hair: 0x2a1a14, long: 0.7, eyes: 0x6a3a18, tail: 0xffa040, tail2: 0xfff0a0, top: 0x60d8d0, skin: 0x9a6444, s: 1.25 }), -12.5, -58.5, 2.6, 0.1);
