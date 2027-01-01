@@ -12,3 +12,7 @@ di [Atlantis](https://github.com/Noniv/atlantis) di Maksymilian Dendura, con lic
 
 Il gioco si salva da solo su quel dispositivo e in quel browser (`source/src/salva.js`): "Continua" riprende da dove si era
 rimasti, "Riparti dalla capanna" torna all'inizio senza perdere stelle, album e record.
+
+## Il mare delle sirene
+
+Dal menu, o dal pulsante che compare mentre Virginia nuota (tasto U), si scende nel mondo sott'acqua: vedi [mare](../mare/README.md).

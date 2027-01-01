@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Il mare di Virginia e Tancredi</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#06324f">
+<meta name="description" content="Un mondo sott'acqua da esplorare nuotando: sirene, tritoni, pesci che parlano, uno squalo e due castelli sul fondo del mare.">
+<style>
+html { background: #06324f; } * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { position: fixed; inset: 0; margin: 0; overflow: hidden; font: 700 clamp(14px, .7vw + .9vh, 24px)/1.35 system-ui, sans-serif; color: #f4fbff; user-select: none; -webkit-user-select: none; --o: #ffd27a; --b: #06324fe0; --r: max(1em, env(safe-area-inset-right)); --l: max(1em, env(safe-area-inset-left)); }
+body.t { --o: #ffb04a; --b: #0c2233e6; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; outline: 0; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; } :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.plate { background: var(--b); border: 2px solid var(--o); border-radius: 1.2em; box-shadow: 0 .3em 1.2em #0007; }
+.big { background: linear-gradient(#fff3c8, var(--o) 55%, #d98f2e); color: #10304a; border-radius: 1.1em; padding: .55em 1.1em; font-weight: 900; box-shadow: 0 .22em 0 #8a5a1c; } .big:active { transform: translateY(.15em); box-shadow: 0 .07em 0 #8a5a1c; }
+.soft { background: #ffffff22; border: 2px solid #ffffff55; border-radius: 1.1em; padding: .5em 1em; } .soft:hover { background: #ffffff3a; }
+.hid { display: none !important; }
+#menu { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center start; gap: .8em; padding: 1em max(5vw, 1.2em); background: linear-gradient(90deg, #04263fdd, #04263f00 70%); max-height: 100%; overflow: auto; }
+h1 { margin: 0; font: 900 clamp(2em, 8vmin, 4.6em)/1 "Palatino Linotype", Palatino, Georgia, serif; color: #fff3c8; text-shadow: 0 .05em 0 #0a3a58, 0 .1em .4em #000a; max-width: 11em; } #menu p { margin: 0; max-width: 30em; font-weight: 600; text-shadow: 0 1px 4px #000c; } #menu .row { display: flex; flex-wrap: wrap; gap: .7em; align-items: center; } #go { font-size: 1.5em; }
+#bar { height: .5em; width: min(22em, 70vw); border-radius: 1em; background: #ffffff30; overflow: hidden; } #bar i { display: block; height: 100%; width: 0; background: var(--o); transition: width .25s; }
+/* in the sea */
+#hud { position: absolute; inset: 0; pointer-events: none; z-index: 4; } #hud > * { pointer-events: auto; }
+#top { position: absolute; left: 50%; top: max(.6em, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: .6em; padding: .4em .6em; max-width: min(64vw, 40em); } #top .ar { flex: none; width: 2.3em; height: 2.3em; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(#fff0b8, var(--o)); color: #10304a; } #top .ar svg { width: 72%; } #top .tx { min-width: 6em; } #top small { display: block; color: var(--o); font-size: .8em; } #top button { flex: none; padding: .4em .8em; } 
+#tl, #tr { position: absolute; top: max(.6em, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: .5em; } #tl { left: var(--l); } #tr { right: var(--r); align-items: flex-end; } .ic { width: 2.7em; height: 2.7em; border-radius: 50%; display: grid; place-items: center; font-size: 1.05em; padding: 0; } .ic svg { width: 58%; height: 58%; }
+#joy { position: absolute; left: max(1.2em, env(safe-area-inset-left)); bottom: max(1.2em, env(safe-area-inset-bottom)); --j: min(30vmin, 220px); width: var(--j); height: var(--j); border-radius: 50%; touch-action: none; background: radial-gradient(#ffffff10 30%, #ffffff26 68%, #0000 70%), var(--b); border: 3px solid var(--o); cursor: pointer; }
+#joy svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--o); } #joy svg .k { opacity: .45; }
+#knob { position: absolute; left: 50%; top: 50%; width: 40%; height: 40%; margin: -20%; border-radius: 50%; background: radial-gradient(at 35% 30%, #fff8dc, var(--o) 60%, #b87a26); box-shadow: 0 .2em .6em #0008; z-index: 1; pointer-events: none; }
+#acts { position: absolute; right: max(1.1em, env(safe-area-inset-right)); bottom: max(1.1em, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto auto; gap: .6em; align-items: end; justify-items: center; } #acts button { width: clamp(58px, 12.5vmin, 92px); height: clamp(58px, 12.5vmin, 92px); border-radius: 50%; display: grid; place-content: center; justify-items: center; line-height: 1; touch-action: none; } #bR { grid-area: 1/1 } #bU { grid-area: 1/2 } #bA { grid-area: 2/1 } #bG { grid-area: 2/2 } #acts button span { font-size: .68em; margin-top: .15em; } #acts svg { width: 2em; height: 2em; } #acts button:active, #acts .on { background: var(--o); color: #10304a; } #bA { transform-origin: bottom right; width: clamp(74px, 16vmin, 118px) !important; height: clamp(74px, 16vmin, 118px) !important; }
+#msg { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); padding: .5em 1.1em; font-size: 1.15em; text-align: center; max-width: 80vw; transition: opacity .4s; opacity: 0; pointer-events: none !important; }
+#mk { position: absolute; left: 0; top: 0; width: 2.4em; height: 2.4em; margin: -2.4em 0 0 -1.2em; pointer-events: none !important; filter: drop-shadow(0 2px 5px #0009); }
+#hit { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(#0000 35%, #1a0c30dd); }
+#re { position: absolute; left: 50%; bottom: 1.2em; transform: translateX(-50%); padding: .4em 1em; display: flex; gap: .6em; align-items: center; } #re i { width: 1.1em; height: 1.1em; border-radius: 50%; border: 2px solid #ffb060; background: #ff7a30; } #re i.no { background: #0000; }
+.pan { position: absolute; z-index: 7; left: 50%; bottom: max(1em, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(44em, 94vw); padding: .8em 1.1em; max-height: 88%; overflow: auto; } .pan b { color: var(--o); font-size: 1.05em; } .pan p { margin: .3em 0 .7em; font-size: 1.16em; font-weight: 600; } .pan .row { display: flex; flex-wrap: wrap; gap: .55em; justify-content: flex-end; } .pan .hd { display: flex; align-items: center; justify-content: space-between; gap: .6em; }
+#libro { bottom: auto; top: 50%; transform: translate(-50%, -50%); } #libro ul { list-style: none; margin: .5em 0; padding: 0; display: grid; gap: .4em; } #libro li button { width: 100%; text-align: left; display: flex; gap: .7em; align-items: center; } #libro li.ok button { background: #4ad09044; border-color: #7af0b4; } #libro li small { margin-left: auto; color: var(--o); white-space: nowrap; }
+#suona .k { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6em; } #suona .k button { aspect-ratio: 1.15; border-radius: 1.1em; background: var(--k); opacity: .62; border: 3px solid #fff8; display: grid; place-items: center; color: #fff; } #suona .k button.on { opacity: 1; box-shadow: 0 0 1.6em var(--k); transform: scale(1.05); } #suona .k svg { width: 60%; }
+#velo { position: absolute; inset: 0; z-index: 12; background: radial-gradient(#3fd0e0, #06324f); display: grid; place-items: center; font-size: 1.7em; text-align: center; opacity: 0; pointer-events: none; transition: opacity .8s; }
+@media (max-width: 720px), (max-height: 420px) { #top { max-width: 62vw; } #top .tx { min-width: 0; } #acts { gap: .35em; } #msg { top: 27%; } }
+@media (orientation: portrait) { #top { top: 3.9em; max-width: 92vw; } #tl, #tr { flex-direction: row; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Il mondo sott'acqua"></canvas><div id="hit"></div>
+<div id="menu"><h1 id="tit">Il mare</h1><p id="sub"></p><div id="bar"><i></i></div><div class="row"><button id="go" class="big hid">Tuffati!</button><button id="again" class="soft hid">Ricomincia da capo</button></div><div class="row"><button id="casa" class="soft">Torna a casa</button><button id="qual" class="soft">Grafica: auto</button></div><p id="aiuto"></p></div>
+<div id="hud" class="hid">
+<div id="tl"><button id="bM" class="ic plate" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="bS" class="ic plate" aria-label="Musica e suoni"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 4l11-2v13.5a3.5 3.5 0 1 1-2.5-3.3V6.5L11.500 7.700V18a3.500 3.500 0 1 1-2.500-3.300z"/></svg></button></div>
+<div id="top" class="plate"><span class="ar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 11h-5v9H9v-9H4z"/></svg></span><span class="tx"></span><button id="bP" class="big">Portami</button><button id="bN" class="soft" aria-label="Cambia avventura">↻</button></div>
+<div id="tr"><button id="bL" class="ic plate" aria-label="Le avventure"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.500l3.200 6.700 7.300.9-5.400 5 1.400 7.300L12 17.800 5.500 21.400l1.400-7.300-5.400-5 7.300-.9z"/></svg></button></div>
+<div id="msg" class="plate"></div><svg id="mk" viewBox="0 0 24 24"><path d="M12 23L3 11h5V1h8v10h5z" fill="#ffd24a" stroke="#7a4a08" stroke-width="1.500"/></svg>
+<div id="joy" role="application" aria-label="Comando per nuotare"><svg viewBox="-50 -50 100 100"><path d="M0-46l7 9H-7zM0 46l7-9H-7zM-46 0l9-7V7zM46 0l-9-7V7z"/><g class="k" transform="rotate(45)"><path d="M0-45l4 6H-4zM0 45l4-6H-4zM-45 0l6-4V4zM45 0l-6-4V4z"/></g></svg><div id="knob"></div></div>
+<div id="re" class="plate hid"></div>
+<div id="acts"><button id="bR" class="plate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><path d="M3 15c3-5 6-5 9-2s6 3 9-2M3 20c3-4 6-4 9-1.500s6 2.500 9-1.500M8 7l4-4 4 4"/></svg><span></span></button><button id="bU" class="plate"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 4l9 12H3z"/></svg><span>Su</span></button><button id="bA" class="plate"></button><button id="bG" class="plate"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20L3 8h18z"/></svg><span>Giù</span></button></div>
+</div>
+<div id="dice" class="pan plate hid" role="dialog" aria-live="polite"><div class="hd"><b></b><button class="soft leggi" aria-label="Leggi ad alta voce">Leggi tu</button></div><p></p><div class="row"></div></div>
+<div id="suona" class="pan plate hid" role="dialog"><div class="hd"><b>La canzone delle sirene</b><button class="soft via">Chiudi</button></div><p></p><div class="k"></div></div>
+<div id="libro" class="pan plate hid" role="dialog"><div class="hd"><b>Le mie avventure nel mare</b><button class="soft via">Chiudi</button></div><ul></ul></div>
+<div id="velo"></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
