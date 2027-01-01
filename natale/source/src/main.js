@@ -604,7 +604,7 @@ const key = (e, v) => {
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; tsOn = hud && hasTS; info.textContent = ''; }
       else if (e.code === 'KeyC') solid = !solid;
-      else if (e.code === 'KeyB') call(); else if (e.code === 'KeyG') play(SLEIGH); else if (e.code === 'KeyR') play(KINGS_); else if (e.code === 'KeyT') play(TRIS); else if (e.code === 'KeyO') play(TOMB); else if (e.code === 'KeyP') play(BALLGAME); else if (e.code === 'KeyF') flyOrWalk(); else if (e.code === 'KeyN') openMap(); else if (e.code === 'KeyL') openAlbum(); else if (e.code === 'KeyJ') openGames();
+      else if (e.code === 'KeyB') call(); else if (e.code === 'KeyK') openPartite(); else if (e.code === 'KeyG') play(SLEIGH); else if (e.code === 'KeyR') play(KINGS_); else if (e.code === 'KeyT') play(TRIS); else if (e.code === 'KeyO') play(TOMB); else if (e.code === 'KeyP') play(BALLGAME); else if (e.code === 'KeyF') flyOrWalk(); else if (e.code === 'KeyN') openMap(); else if (e.code === 'KeyL') openAlbum(); else if (e.code === 'KeyJ') openGames();
       else if (e.code === 'KeyV') { if (document.pointerLockElement) document.exitPointerLock(); else capture(); }
       else if (e.code === 'Escape') ui(true);
       else if (e.code >= 'Digit1' && e.code <= 'Digit9') { lookAt(...POSES[e.code.charCodeAt(5) - 49]); F[VX] = F[VY] = F[VZ] = 0; }
@@ -652,7 +652,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 const bell = $('x'), note = $('n'); let noteT = 0;
 const tell = (m, s) => { note.textContent = m; note.className = 'on'; clearTimeout(noteT); noteT = setTimeout(() => { note.className = ''; }, s * 1000); };
 function call() { if (PM && PM !== WALK) leave(); const up = sT >= 0; callSanta(); chime([24, 26, 24, 28, 24, 26, 24, 28, 24, 26, 24, 28], 0.13, 0.05); tell(up ? 'Babbo Natale ti ha sentito: torna da te!' : 'Senti i campanelli? Guarda il cielo davanti a te…', 5); }
-for (const [id, f] of [['xw', flyOrWalk], ['xm', openGames], ['xp', openMap], ['xa', openAlbum], ['y0', () => leave()], ['w1', () => hurl()], ['w2', () => { hop = 1; }], ['w3', () => { wantPic = 1; }], ['au', () => toggleMusic()]]) $(id).onclick = () => { $(id).blur(); f(); };
+for (const [id, f] of [['xw', flyOrWalk], ['xm', openGames], ['xp', openMap], ['xa', openAlbum], ['y0', () => leave()], ['sb', () => openPartite()], ['w1', () => hurl()], ['w2', () => { hop = 1; }], ['w3', () => { wantPic = 1; }], ['au', () => toggleMusic()]]) $(id).onclick = () => { $(id).blur(); f(); };
 function greet() {
   finish('babbo');
   tell('Oh oh oh! Buon Natale, Virginia!', 7);

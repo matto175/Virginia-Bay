@@ -99,9 +99,9 @@ function moveBubbles(dt) {
   const U = UB[V_MAIN], show = !menu && (!PM || PM === WALK || PM === BALLGAME);
   for (const q of BUB) {
     q.t -= dt; const e = q.e; let on = show && e && q.t > 0; if (on) { const x = e.x, y = e.y + 1.62 * (e.size || 1), z = e.z, w = U[3] * x + U[7] * y + U[11] * z + U[15], X = (U[0] * x + U[4] * y + U[8] * z + U[12]) / w, Y = (U[1] * x + U[5] * y + U[9] * z + U[13]) / w; on = w > 0.5 && w < (PM === WALK || PM === BALLGAME ? 32 : 16) && abs(X) < 1.05 && abs(Y) < 1.1; if (on) { // inside the page, clear of the buttons and of the other bubbles
-        const W = canvas.offsetWidth, H = canvas.offsetHeight, w2 = q.b.offsetWidth / 2, h = q.b.offsetHeight, x0 = (X * 0.5 + 0.5) * W; let y1 = max((0.5 - Y * 0.5) * H, h + 10), side = y1 > H * 0.4 && PM === WALK || PM === BALLGAME ? $('wk').offsetWidth + 24 : 10; const x1 = clamp(x0, w2 + 10, max(W - w2 - side, w2 + 10));
+        const W = canvas.offsetWidth, H = canvas.offsetHeight, w2 = q.b.offsetWidth / 2, h = q.b.offsetHeight, x0 = (X * 0.5 + 0.5) * W; let y1 = max((0.5 - Y * 0.5) * H, h + 62), side = y1 > H * 0.4 && PM === WALK || PM === BALLGAME ? $('wk').offsetWidth + 24 : 10; const x1 = clamp(x0, w2 + 10, max(W - w2 - side, w2 + 10));
         for (const p of BUB) { if (p === q) break; if (p.on && abs(p.x1 - x1) < p.w2 + w2 + 8 && abs(p.y1 - p.h / 2 - y1 + h / 2) < (p.h + h) / 2 + 12) y1 = p.y1 - p.h - 14; }
-        on = y1 > h + 4 && y1 < H - 80; q.x1 = x1; q.y1 = y1; q.w2 = w2; q.h = h; if (on) { q.b.style.transform = `translate(-50%, -100%) translate(${x1.toFixed(1)}px, ${y1.toFixed(1)}px)`; q.b.style.setProperty('--tip', `${clamp(x0 - x1, 16 - w2, w2 - 16).toFixed(0)}px`); }
+        on = y1 > h + 40 && y1 < H - 80; q.x1 = x1; q.y1 = y1; q.w2 = w2; q.h = h; if (on) { q.b.style.transform = `translate(-50%, -100%) translate(${x1.toFixed(1)}px, ${y1.toFixed(1)}px)`; q.b.style.setProperty('--tip', `${clamp(x0 - x1, 16 - w2, w2 - 16).toFixed(0)}px`); }
       } }
     if (on !== q.on) { q.on = on; q.b.classList.toggle('on', !!on); }
   }

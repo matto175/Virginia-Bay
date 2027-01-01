@@ -42,7 +42,7 @@ function moveStars(dt, t) {
   if (starT < 0) starT = 0.12;
 }
 // everything that moves besides the sleigh, the caravan, the tables and the children
-function moveWorld(dt, t) { spread(250); moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); parlaTick(dt); }
+function moveWorld(dt, t) { spread(250); moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); parlaTick(dt); guFrame(dt, t); }
 
 // ---- the sheets: games, album, map
 const shut = () => { $('t').style.display = 'none'; $('t').textContent = ''; sheet = ''; }; let sheet = '';
@@ -53,8 +53,8 @@ function openGames() {
 }
 function openAlbum() {
   if (sheet === 'a') return shut(); const b = open_('a', 'L’album di Virginia'), u = el('ul', 'album'); b.append(el('p', '', AL.done.length === MISSIONS.length ? 'Album completo! Sei la stella di Virginia Bay.' : `Completa le ${MISSIONS.length} avventure: alla fine c’è una sorpresa in cielo.`), u);
-  for (const m of MISSIONS) { const li = el('li', done(m.id) ? 'on' : ''), n = m.id === 'stelle' ? ` (${AL.stars.length} di 12)` : m.id === 'amici' ? ` (${min(5, AL.friends)} di 5)` : ''; li.append(el('i', '', done(m.id) ? '★' : '☆'), el('b', '', m.title + n), el('span', '', m.how)); u.append(li); }
-  const L = el('div', 'row'); if (AL.end) { const f = el('button', 'btn go', 'Rivedi il gran finale'); f.onclick = () => { shut(); finale(); }; L.append(f); } const r = el('button', 'btn', 'Ricomincia l’album'); r.onclick = () => { if (r.dataset.sure) { Object.assign(AL, { stars: [], done: [], friends: 0, end: false }); for (const e of KD) e.friend = 0; keepAlbum(); shut(); openAlbum(); } else { r.dataset.sure = 1; r.textContent = 'Sicura? Premi ancora'; } }; L.append(r); b.append(L);
+  for (const m of MISSIONS) { const li = el('li', done(m.id) ? 'on' : ''), n = m.id === 'stelle' ? ` (${AL.stars.length} di 12)` : m.id === 'amici' ? ` (${min(5, AL.friends)} di 5)` : ''; li.append(el('i', '', done(m.id) ? '★' : '☆'), el('b', '', m.title + n), el('span', '', m.how)); if (!done(m.id)) { const g = el('button', guNow() === m.id ? 'on' : '', guNow() === m.id ? 'La freccia è qui' : 'Indicami'); g.onclick = () => { guPick(m.id); shut(); if (PM && PM !== WALK) leave(); }; li.append(g); } u.append(li); }
+  const L = el('div', 'row'); if (AL.end) { const f = el('button', 'btn go', 'Rivedi il gran finale'); f.onclick = () => { shut(); finale(); }; L.append(f); } const a = el('button', 'btn', `Freccia guida: ${GU.off ? 'no' : 'sì'}`); a.onclick = () => { guPick(GU.off ? MISSIONS.find((m) => !done(m.id))?.id || '' : 'no'); shut(); openAlbum(); }; L.append(a); const r = el('button', 'btn', 'Ricomincia l’album'); r.onclick = () => { if (r.dataset.sure) { Object.assign(AL, { stars: [], done: [], friends: 0, end: false }); for (const e of KD) e.friend = 0; keepAlbum(); shut(); openAlbum(); } else { r.dataset.sure = 1; r.textContent = 'Sicura? Premi ancora'; } }; L.append(r); b.append(L);
 }
 const PLACES = [['La capanna', 0.8, 163, PI], ['Il grande albero', ...spoke(0, 50), PI], ['Tavoli dei giochi', 0, 196, PI], ['Palle di neve', ARENA.x, ARENA.z, atan2(ARENA.dx, ARENA.dz)], ['I cavalli', -11, 277.5, -2.02], ['Il porto', 0, 520, 0], ['Il ponte per Tancredi', 0, 630, 0], ['Il deserto', STARS[11].x - 7, STARS[11].z + 5, 1.2]];
 function openMap() {

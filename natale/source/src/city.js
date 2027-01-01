@@ -187,6 +187,8 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   putKids({ type, put });
   { const mb = new MB(512); rig(mb, 0xf6f9ff, FUR); egg(mb, [0, 0, 0], 0.075, 0.075, 0.075, 9, 6); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const b of BALLS) b.i = put(t, 0, -900, 0, 1, Q0, 0); }
   { const mb = new MB(256); steady(mb, 0xffc93a, () => { star(mb, [0, 0, 0], 0.5, 0.22, 0.13); }); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const s of STARS) s.at = put(t, 0, -900, 0, 1, Q0); }
+  // the guide's arrow (guida.js), pointing along +z
+  { const mb = new MB(512); steady(mb, 0xffb81e, () => { rod(mb, [0, 0, -0.1], [0, 0, 1.3], 0.8, 0.02, 14); rod(mb, [0, 0, -1.3], [0, 0, 0], 0.3, 0.3, 12); }); GUIDE.at = put(type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW), 0, -900, 0, 1, Q0); }
   // trees and flowers in the city
   // spoke cypress rows: the city's vertical rhythm
   lit = true;

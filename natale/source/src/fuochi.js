@@ -1,4 +1,5 @@
 // What is drawn over the picture from one small buffer (sh_snow.js): fireworks, and the soft shadows under feet.
+const GUIDE = { at: -1 }; // the instance of the guide's arrow
 const fxData = new Float32Array((FIRE_B * 2 + BLOB_N) * 4); let nBlob = 0, fireAt = 0, fireEnd = 0, showLeft = 0, showNext = 0, showWait = 100, showAt = [0, 0, 60];
 function footShade(x, y, z, r) { if (nBlob >= BLOB_N || abs(x - F[CX]) > 60 || abs(z - F[CZ]) > 60) return; const o = (FIRE_B * 2 + nBlob++) * 4; fxData[o] = x; fxData[o + 1] = y; fxData[o + 2] = z; fxData[o + 3] = r; }
 const FIRE_C = [[1, 0.25, 0.2], [1, 0.75, 0.25], [0.3, 0.95, 0.45], [0.35, 0.6, 1], [0.85, 0.4, 1], [1, 0.45, 0.75], [0.95, 0.95, 1]];

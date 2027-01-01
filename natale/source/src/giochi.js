@@ -112,16 +112,16 @@ function play(m) {
   if (m === WALK) { home = WALK; body.classList.add('w'); toggleText(); canvas.className = 'd'; if (!HERO.seen) placeHero(1.4, 171, PI); WC.cut = 1; return; }
   body.classList.add('y'); $('y1').textContent = $('y2').textContent = ''; $('ar').style.display = m === SLEIGH ? '' : 'none'; btns([]); $('y').className = 'm' + m; note.className = '';
   if (m === KINGS_) { shotI = 0; shotT = 0; shotCut = true; chap = -1; btns([['Prossima tappa', nextChapter], ['Cambia visuale', () => { shotI++; shotT = 0; shotCut = true; }]]); }
-  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Fai scorrere il dito per guidare: attraversa gli anelli d’oro!' : 'Sposta il mouse per guidare: attraversa gli anelli d’oro!', 6); }
+  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Usa le frecce, o fai scorrere il dito: segui la freccia d’oro!' : 'Sposta il mouse o usa le frecce: segui la freccia d’oro!', 6); }
   if (m === TRIS) { G3.mode = 'cpu'; G3.score = [0, 0, 0]; new3(); trisBtns(); }
   if (m === BALLGAME) { startMatch(); canvas.className = 'c'; body.classList.add('w'); btns([['Ricomincia', startMatch]]); }
   if (m === TOMB) { $('t').style.display = 'grid'; tombSetup(); }
   shotT = 0;
 }
-const sleighBtns = () => btns([['Lascia un dono', dropGift], ['Ricomincia', () => { startDrive(); DR.cut = 1; }]]);
+const sleighBtns = () => btns([[`Aiuto: ${easy ? 'sì' : 'no'}`, () => { easy = !easy; store('vbAiuto', easy ? 1 : 0); sleighBtns(); tell(easy ? 'Le renne ti aiutano a trovare gli anelli' : 'Ora guidi tutto tu: più veloce!', 3); }], ['Lascia un dono', dropGift], ['Ricomincia', () => { startDrive(); DR.cut = 1; }]]);
 const trisBtns = () => btns([...['Facile', 'Medio', 'Difficile'].map((t, i) => [t, () => { G3.mode = 'cpu'; G3.lv = i; G3.score = [0, 0, 0]; new3(); trisBtns(); }, G3.mode === 'cpu' && G3.lv === i]), ['In due', () => { G3.mode = 'two'; G3.score = [0, 0, 0]; new3(); trisBtns(); }, G3.mode === 'two'], ['Nuova partita', () => new3(3 - G3.first)]]);
 const nextChapter = () => { skipChapter(F[TIME]); shotI = 0; shotT = 0; shotCut = true; chap = -1; };
-const hit = () => { if (DR.done) finish('slitta'); if (!DR.done) { tell(['Bravissima!', 'Centro!', 'Dono consegnato!', 'Giù dal camino!'][DR.n % 4], 1.8); return; } const s = round(DR.clock), old = +store('vbSlitta') || 0, rec = !old || s < old; if (rec) store('vbSlitta', s); tell(`Tutti i doni consegnati in ${clockOf(s)}!${rec ? ' È il tuo record!' : ''}`, 9); chime([0, 4, 7, 12, 16, 19, 24], 0.13); };
+const hit = () => { if (DR.done) finish('slitta'); if (!DR.done) { tell(['Bravissima!', 'Centro!', 'Dono consegnato!', 'Giù dal camino!'][DR.n % 4], 1.8); return; } const s = round(DR.clock), old = +store('vbSlitta' + (easy ? '2' : '')) || 0, rec = !old || s < old; if (rec) store('vbSlitta' + (easy ? '2' : ''), s); tell(`Tutti i doni consegnati in ${clockOf(s)}!${rec ? ' È il tuo record!' : ''}`, 9); chime([0, 4, 7, 12, 16, 19, 24], 0.13); };
 const clockOf = (s) => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0')}`;
 // flying or on foot
 const toggleText = () => { $('xw').lastChild.textContent = home === WALK ? 'Vola' : 'Cammina'; };
@@ -142,10 +142,10 @@ function playFrame(dt) {
   if (PM === WALK) { walkFrame(dt, F[TIME]); return; } if (PM === BALLGAME) { walkFrame(dt, F[TIME]); matchFrame(dt); return; } if (PM === TRAVEL) { travelFrame(dt); return; }
   if (PM === KINGS_) { followCaravan(dt); const c = chapterOf(); if (c !== chap) { chap = c; $('y1').textContent = CHAP[c]; speak(CHAP[c], 0.9, 1); } if (c === 3) finish('magi'); $('y2').textContent = ''; }
   else if (PM === SLEIGH) {
-    const D = DR, dz = (v) => { const a = abs(v) - 0.07; return a <= 0 ? 0 : min(1, a * 1.5) * Math.sign(v); }; let tx, ty;
+    const D = DR, dz = (v) => { const a = min(1, max(0, abs(v) - 0.14) / 0.6); return (0.45 * a + 0.55 * a * a) * Math.sign(v); }; let tx, ty;
     if (tN > 0) { const s = 4 / min(innerWidth, innerHeight); tx = clamp((tx_() - tx0) * s, -1, 1); ty = -clamp((ty_() - ty0) * s, -1, 1); } else if (mob) tx = ty = 0; else { tx = dz(mx / innerWidth * 2 - 1); ty = -dz(my / innerHeight * 2 - 1); }
     if (kr || kl) tx = kr - kl; if (kf || kb || ku || kd) ty = clamp(kf + ku - kb - kd, -1, 1); D.tx = tx; D.ty = ty; D.boost = ks || mB & 1 || tN > 1 ? 1 : 0;
-    $('y1').textContent = D.done ? `Tutti gli ${D.goals.length} doni consegnati in ${clockOf(D.clock)}` : `Doni consegnati ${D.n} di ${D.goals.length}`; const b = +store('vbSlitta') || 0; $('y2').textContent = D.done ? 'Vola dove vuoi, o ricomincia' : `Tempo ${clockOf(D.clock)}${b ? ` · Record ${clockOf(b)}` : ''} · ${round(D.dist / 5) * 5 || 5} m${D.up > 12 ? ', più in alto' : D.up < -12 ? ', più in basso' : ''}`;
+    $('y1').textContent = D.done ? `Tutti gli ${D.goals.length} doni consegnati in ${clockOf(D.clock)}` : `Doni consegnati ${D.n} di ${D.goals.length}`; const b = +store('vbSlitta' + (easy ? '2' : '')) || 0; $('y2').textContent = D.done ? 'Vola dove vuoi, o ricomincia' : `Tempo ${clockOf(D.clock)}${b ? ` · Record ${clockOf(b)}` : ''} · ${round(D.dist / 5) * 5 || 5} m${D.up > 12 ? ', più in alto' : D.up < -12 ? ', più in basso' : ''}`;
     $('ar').style.transform = `rotate(${-(D.dir || 0) / DEG}deg)`; $('ar').style.visibility = D.done ? 'hidden' : '';
   }
   else if (PM === TRIS) { const t = TABLES[0], [x, z] = local(t, 0.05 * sin(F[TIME] * 0.4), 1.5), [a, b] = local(t, 0, 0.1); glide(dt, x, LAND + 1.78, z, a, LAND + T_TOP - 0.06, b); canvas.className = mine3() && cellAt(mx, my) >= 0 && !G3.b[cellAt(mx, my)] ? 'c' : 'd'; }

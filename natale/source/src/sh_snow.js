@@ -75,11 +75,15 @@ fn shown(p: vec4f) -> bool { return textureLoad(tD, vec2i(p.xy), 0) < p.z; }
 // soft shadows where feet, hooves and boots meet the ground; radius < 0: the gold ring where Virginia is walking to
 struct BO { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: f32 }
 @vertex fn vsBlob(@builtin(vertex_index) i: u32, @builtin(instance_index) k: u32) -> BO {
-  let s = fx[${FIRE_B * 2}u + k]; let q = vec2f(f32((0x1au >> i) & 1u), f32((0x2cu >> i) & 1u)) * 2. - 1.; let ring = s.w < 0.; let r = abs(s.w) * select(1., 1. + .15 * sin(view.cam.w * 5.), ring);
+  let s = fx[${FIRE_B * 2}u + k]; let q = vec2f(f32((0x1au >> i) & 1u), f32((0x2cu >> i) & 1u)) * 2. - 1.; let arrow = s.w < -9.; let ring = s.w < 0.; var r = abs(s.w) * select(1., 1. + .15 * sin(view.cam.w * 5.), ring);
+  if (arrow) { // a chevron on the ground, turned by the angle kept after the 10
+    let a = -s.w - 10.; r = .62; let w = vec2f(q.x * cos(a) + q.y * sin(a), q.y * cos(a) - q.x * sin(a)) * r; return BO(view.vp * vec4f(s.x + w.x, s.y + .05, s.z + w.y, 1.), q, -2.);
+  }
   return BO(view.vp * vec4f(s.x + q.x * r, s.y + .035, s.z + q.y * r, 1.), q, select(1. - ss(35., 60., distance(s.xyz, view.cam.xyz)), -1., ring));
 }
 @fragment fn fsBlob(i: BO) -> @location(0) vec4f {
   if (textureLoad(tD, vec2i(i.p.xy), 0) > i.p.z * 1.012) { discard; } let d = length(i.uv);
+  if (i.k < -1.5) { let v = i.uv.y + abs(i.uv.x) * .85; let a = ss(-.3, -.2, v) * ss(.42, .32, v) * ss(.92, .8, abs(i.uv.x)); return vec4f(vec3f(1., .76, .22) * a, a * .9); }
   if (i.k < 0.) { let a = ss(.62, .74, d) * ss(1., .88, d); return vec4f(vec3f(1., .82, .36) * a, a * .6); }
   return vec4f(0., 0., 0., ${LV > 1 ? .5 : .38} * i.k * ss(1., .15, d));
 }

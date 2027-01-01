@@ -139,6 +139,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 #wk button:hover { background: #1c3a6e; } #wk b { padding: 0 .45em; border-radius: .2em; background: #fff0c4; color: #0b1733; }
 #xs i { font-style: normal; color: #ffd766; } #xs span { min-width: 4.2em; }
 #sc { position: absolute; top: .7em; left: 1em; display: none; font-size: 1.35em; color: #ffd766; text-shadow: 0 0 .4em #0b1733, 0 0 .8em #0b1733; pointer-events: none; } .g #sc { display: block; } .y #sc { display: none; }
+#sb { position: absolute; top: 2.9em; left: 1em; display: none; align-items: center; gap: .45em; padding: .5em .9em; clip-path: var(--cut); background: #0b1733cc; box-shadow: inset 0 0 0 2px #e8bd5a; color: #fff0c4; z-index: 1; } #sb svg { width: 1.2em; height: 1.2em; fill: #ffd766; } #sb:hover { background: #1c3a6e; } .g #sb { display: flex; } .y #sb, .p #sb, .fin #sb, .parla #sb { display: none; }
 #i { top: 5em; } #xs, #wk, #sc, #au, #o { transition: opacity .6s; } .fin #xs, .fin #wk, .fin #sc, .fin #au, .fin #o { opacity: 0; pointer-events: none; } .fin .bub { display: none; }
 .bub { position: absolute; left: 0; top: 0; max-width: 17em; padding: .5em .8em; border-radius: 1em; background: #fffaf0; color: #1c2440; font-size: 1.05em; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .bub::after { content: ''; position: absolute; left: 50%; bottom: -.45em; width: .9em; height: .9em; margin-left: calc(var(--tip, 0px) - .45em); background: inherit; transform: rotate(45deg); border-radius: .15em; z-index: -1; }
@@ -150,6 +151,16 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 .row { display: flex; flex-wrap: wrap; gap: .6em; }
 .set.map { width: min(64em, var(--w) * .94, var(--h) * 1.45); } .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.2em; } .side { display: flex; flex-wrap: wrap; align-content: start; gap: .45em; } .side p { width: 100%; margin: .2em 0; } .place { padding: .45em .8em .45em .5em; border-radius: 1.2em; box-shadow: inset 0 0 0 1px #e8bd5a99; background: #13294f; } .place:hover { background: #1c3a6e; } .place b { display: inline-block; min-width: 1.5em; margin-right: .4em; border-radius: 1em; background: #e8bd5a; color: #0b1733; text-align: center; } .place.live b { background: #b01e2e; color: #fff; } .side .btn { padding: .35em .7em; font-size: .9em; } .mapbox { position: relative; align-self: start; } .mapbox canvas { display: block; width: 100%; height: auto; border-radius: .4em; cursor: default; }
 .mapbox button { position: absolute; transform: translate(-50%, -50%); width: 1.7em; height: 1.7em; padding: 0; border-radius: 50%; background: #0b1733e6; box-shadow: 0 0 0 2px #e8bd5a; font-size: .95em; font-weight: 700; } .mapbox button:hover { background: #1c3a6e; } .mapbox .live { background: #b01e2e; }
+/* the guide: arrow, goal, distance; the sleigh's buttons for a finger */
+#gu { position: absolute; top: .7em; left: 50%; display: none; align-items: center; gap: .6em; transform: translateX(-50%); max-width: calc(var(--w) - 17em); padding: .3em .4em .3em .7em; border-radius: 2em; background: #0b1733d9; box-shadow: inset 0 0 0 2px #e8bd5a; z-index: 1; } .g #gu { display: flex; } .y #gu, .p #gu, .fin #gu, .parla #gu { display: none; }
+#gu svg { flex: none; width: 2.1em; height: 2.1em; fill: #ffb81e; stroke: #0b1733; stroke-width: 1; } #gu p { margin: 0; line-height: 1.15; } #gu p b { margin-left: .4em; color: #ffd766; white-space: nowrap; } #gu button { flex: none; padding: .5em .9em; border-radius: 2em; background: var(--gold); color: #0b1733; font-weight: 700; } #gu #gn { padding: .4em .6em; background: #1c3a6e; color: #ffd766; font-size: 1.1em; } #gu button:hover { filter: brightness(1.15); }
+#dp { position: absolute; right: 1em; bottom: 1em; display: none; grid-template: repeat(3, 3.7em) / repeat(3, 3.9em); gap: .3em; touch-action: none; } #dp button { background: #0b1733b0; box-shadow: inset 0 0 0 2px #e8bd5a; border-radius: .7em; color: #ffd766; font-size: 1.5em; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 1.35em; } #dp .on { background: #e8bd5a; color: #0b1733; }
+#dp [data-k=u] { grid-area: 1/2; } #dp [data-k=l] { grid-area: 2/1; } #dp [data-k=r] { grid-area: 2/3; } #dp [data-k=d] { grid-area: 3/2; } #dp [data-k=t] { grid-area: 2/2; font-size: 1em; font-weight: 700; }
+@media (pointer: coarse) { .y #y.m2 ~ #dp { display: grid; } }
+.album li { grid-template-columns: 1.7em 1fr auto !important; } .album li b { grid-column: 2; } .album li span { grid-column: 2; } .album button { grid-area: 1 / 3 / 3; align-self: center; padding: .45em .8em; border-radius: 1.5em; background: #1c3a6e; color: #ffd766; } .album button.on { background: var(--gold); color: #0b1733; }
+.m #t { z-index: 8; } .parts .album li span { padding-right: .6em; }
+@media (pointer: coarse) and (max-height: 430px), (pointer: coarse) and (orientation: portrait) and (max-width: 430px) { #g { grid-template-columns: 1fr 1fr; } #g > * { grid-column: 1 / 3; } #g #sn { grid-column: 1; } #g #sl { grid-column: 2; } #g #sn[style*=none] + #sl { grid-column: 1 / 3; } #g .btn { padding-left: .3em; padding-right: .3em; } }
+.parts .row input { flex: 1 1 9em; } .parts .ok { color: #9fe3a8; font-weight: 700; } .parts .ko { color: #ff9a8a; } .parts p { margin: 0; } .parts .hint { font-size: .9em; opacity: .85; } .parts .album .row { grid-area: 1 / 3 / 3; justify-content: flex-end; align-self: center; gap: .4em; } .parts .album button { grid-area: auto; } .parts button:disabled { opacity: .45; }
 /* the tombola */
 #t { position: absolute; inset: 0; display: none; place-items: safe center; overflow: auto; background: #0b1733b8; z-index: 2; }
 #t input, #t select { font: inherit; padding: .45em .6em; border: 2px solid #e8bd5a; border-radius: .2em; background: #0b1733; color: #f2eadb; min-width: 0; }
@@ -182,7 +193,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 @media (pointer: coarse) { #y0 span { display: none; } .game { padding-top: 3.4em; } }
 @media (max-width: 760px) { .board { grid-template-columns: repeat(15, 1fr); } }
 #n {
-  position: absolute; left: 50%; top: 9%; max-width: 86%; transform: translateX(-50%); text-align: center; text-wrap: balance; pointer-events: none;
+  position: absolute; left: 50%; top: max(9%, 1.9em); max-width: 86%; transform: translateX(-50%); text-align: center; text-wrap: balance; pointer-events: none;
   font: 700 2.3em/1.2 "Palatino Linotype", Palatino, "Book Antiqua", Constantia, Georgia, serif; color: #fff0c4; text-shadow: 0 .06em 0 #0b1733, 0 0 .5em #0b1733, 0 0 1em #0b1733;
   opacity: 0; transition: opacity .6s;
 }
@@ -203,6 +214,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
       <button id=d>Entra</button>
       <p id=sv></p>
       <button id=sn class=btn style=display:none>Riparti dalla capanna</button>
+      <button id=sl class=btn>Le mie partite</button>
       <button id=po class=btn>Vai al ponte per il Castello di Tancredi</button>
       <p id=q><span>Dettaglio</span><button>Basso</button><button>Medio</button><button>Alto</button></p>
     </div>
@@ -218,6 +230,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
       <span><b>Spazio</b>Salta</span>
       <span><b>X</b>Palla di neve</span>
       <span><b>F</b>Vola / cammina</span>
+      <span><b>K</b>Salva e scegli la partita</span>
       <span><b>N</b>Mappa</span>
       <span><b>L</b>Album</span>
       <span><b>P</b>Sfida a palle di neve</span>
@@ -247,12 +260,14 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   <button id=xa><b>L</b>Album <i id=ba>0/8</i></button>
   <button id=xw><b>F</b><span>Vola</span></button>
 </div>
+<div id=gu><svg id=ga viewBox="0 0 24 24" aria-hidden=true><path d="M12 2l8 18-8-4.5L4 20z"/></svg><p><span id=gt></span> <b id=gd></b></p><button id=gb></button><button id=gn aria-label="Un’altra avventura" title="Un’altra avventura">↻</button></div>
 <div id=wk>
   <button id=w1><b>X</b>Palla di neve</button>
   <button id=w2><b>Spazio</b>Salta</button>
   <button id=w3>Foto</button>
 </div>
 <button id=au aria-label="Spegni la musica"><svg viewBox="0 0 24 24" aria-hidden=true><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h7V3z"/></svg></button>
+<button id=sb><svg viewBox="0 0 24 24" aria-hidden=true><path d="M3 3h14l4 4v14H3zM7 3v6h9V3zM6 21v-8h12v8z" fill-rule=evenodd /></svg>Salva</button>
 <p id=sc aria-label="Stelle trovate">★ <span id=st>0/12</span></p>
 <div id=t></div>
 <div id=y>
@@ -262,6 +277,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   <div id=y3></div>
   <button id=y0>Esci dal gioco<span> (Esc)</span></button>
 </div>
+<div id=dp><button data-k=u aria-label="Più in alto">▲</button><button data-k=l aria-label="A sinistra">◀</button><button data-k=r aria-label="A destra">▶</button><button data-k=d aria-label="Più in basso">▼</button><button data-k=t>Turbo</button></div>
 <p id=n role=status></p>
 <pre id=i></pre>
 <script>
