@@ -5,10 +5,15 @@ const WC = { a: PI, p: 0.2, d: 4.6, free: 0, ty: LAND + 1, to: null, look: 0, hi
 const JOY = { x: 0, y: 0, on: false }; let hop = 0;
 function placeHero(x, z, yaw = HERO.yaw) {
   let y = footAt(x, z); for (let r = 0.7; (!ok(y) || blocked(x, z, 0.3)) && r < 14; r += 0.7) for (let i = 0; i < 12; i++) { const X = x + r * cos(i * 0.52), Z = z + r * sin(i * 0.52), q = footAt(X, Z); if (ok(q) && !blocked(X, Z, 0.4)) { x = X; z = Z; y = q; r = 99; break; } }
-  if (!ok(y)) { x = 1.4; z = 171; y = LAND; } Object.assign(HERO, { x, y, z, yaw, fy: y, v: 0, vy: 0, air: false, seen: true }); WAYP.P = null; WC.a = yaw; WC.free = 0; WC.cut = 1;
+  if (!ok(y)) { x = 1.4; z = 171; y = LAND; } Object.assign(HERO, { x, y, z, yaw, fy: y, v: 0, vy: 0, air: false, seen: true, swim: false, leap: null }); WAYP.P = null; WC.a = yaw; WC.free = 0; WC.cut = 1;
 }
 // go to (x, z), then do something
 function walkTo(x, z, then = null) {
+  if (HERO.swim || HERO.leap) { Object.assign(WAYP, { P: [[x, z]], ghost: 0, slow: 0, i: 0, x, z, then, t: 0, run: near2(HERO, x, z) > 13 }); return; }
+  if (!then && PM === WALK && ok(waterAt(x, z)) && !blocked(x, z, 0.35)) { // into the water: from the bank nearest to there
+    const x0 = HERO.x, z0 = HERO.z, l = hypot(x - x0, z - z0) || 1, X = (q) => x0 + (x - x0) * q / l, Z = (q) => z0 + (z - z0) * q / l; let q = l; while (q > 0.6 && !(ok(footAt(X(q), Z(q))) && !blocked(X(q), Z(q), 0.3))) q -= 0.4;
+    const bank = () => { if (!swimTo(x, z)) tell('Qui non si può scendere in acqua', 2.5); }; if (q <= 0.8) bank(); else walkTo(X(q), Z(q), bank); return;
+  }
   if (!then && (!ok(footAt(x, z)) || blocked(x, z, 0.26))) { // water, or something standing there: as far as one can go that way
     const x0 = HERO.x, z0 = HERO.z, l = hypot(x - x0, z - z0); let q = l; while (q > 0.6 && !(ok(footAt(x0 + (x - x0) * q / l, z0 + (z - z0) * q / l)) && !blocked(x0 + (x - x0) * q / l, z0 + (z - z0) * q / l, 0.3))) q -= 0.4;
     if (q <= 0.6) { tell('Lì non si arriva a piedi: prova a volare!', 2.5); return; } x = x0 + (x - x0) * q / l; z = z0 + (z - z0) * q / l;
@@ -33,11 +38,15 @@ function walkFrame(dt, t) {
     const p = WAYP.P[WAYP.i], last = WAYP.i === WAYP.P.length - 1; dx = p[0] - H.x; dz = p[1] - H.z; const l = hypot(dx, dz), stop = last ? WAYP.then ? 1.5 : 0.25 : 0.7; WAYP.t += dt;
     if (l < stop) { if (last) { const g = WAYP.then; WAYP.P = null; dx = dz = 0; if (g) g(); } else WAYP.i++; } else sp = WAYP.run || run ? (last && l < 3 ? 3.7 : 6.6) : 3.7;
   }
+  if (H.leap) { leapFrame(dt); poseKid(H, ACT.BALANCE, 1, dt, 1.04); } else if (H.swim) { swimFrame(dt, dx, dz, sp); if (H.swim) swimPose(dt); } else {
   H.v += (sp - H.v) * (1 - exp(-dt * (sp ? 7 : 11))); let act = 0, k = 0;
   if (WAYP.P && WAYP.ghost > 0) { // caught on something: straight on to the next point of a way known to be good
     const p = WAYP.P[WAYP.i], l = hypot(p[0] - H.x, p[1] - H.z) || 1, d = min(l, 5 * dt), y = footAt(H.x + (p[0] - H.x) / l * d, H.z + (p[1] - H.z) / l * d); H.x += (p[0] - H.x) / l * d; H.z += (p[1] - H.z) / l * d; if (ok(y)) H.fy = y; H.hx = dx; H.hz = dz; H.v = 5; H.yaw += angd(atan2(dx, dz), H.yaw) * (1 - exp(-dt * 11)); WAYP.ghost -= dt;
   } else if (H.v > 0.05 && (dx || dz)) {
-    const x0 = H.x, z0 = H.z; for (let m = ceil(H.v * dt / 0.3), i = 0; i < m; i++) if (!stepOn(H, dx, dz, H.v * dt / m)) { H.v = 0; break; }
+    const x0 = H.x, z0 = H.z, dl = hypot(dx, dz); for (let m = ceil(H.v * dt / 0.3), i = 0; i < m; i++) if (!stepOn(H, dx, dz, H.v * dt / m)) { H.v = 0; break; }
+    if ((f || s) && PM === WALK && !H.air) { // pushing straight on towards the water: in she goes
+      if (((H.x - x0) * dx + (H.z - z0) * dz) / dl < 0.5 * sp * dt && H.y - waterAt(H.x + dx / dl * 1.1, H.z + dz / dl * 1.1, H.y) < 6) { if ((SW.push += dt) > 0.45 || hop) { SW.push = 0; if (diveAhead(dx, dz)) hop = 0; } } else SW.push = 0;
+    }
     H.yaw += angd(atan2(H.hx, H.hz), H.yaw) * (1 - exp(-dt * 11)); if (WAYP.P) { WAYP.slow = hypot(H.x - x0, H.z - z0) < 0.4 * sp * dt ? (WAYP.slow || 0) + dt : 0; if (WAYP.slow > 0.5) { WAYP.slow = 0; if (WAYP.P.length > 1 || near2(H, WAYP.x, WAYP.z) < 3) WAYP.ghost = 0.9; else { WAYP.P = null; tell('Di qui non si passa', 2); } } }
   }
   // shut in on every side: out to the nearest open ground
@@ -50,6 +59,7 @@ function walkFrame(dt, t) {
   if (H.v > 5.4 && !H.air && Math.random() < dt * 9) snowPuff(H.x, H.y + 0.03, H.z, 2);
   if (WAYP.P) footShade(WAYP.x, floorAt2(WAYP.x, WAYP.z, H.y + 2), WAYP.z, -0.5);
   const st0 = floor(H.ph * 2); poseKid(H, act, k, dt, 1.04); if (floor(H.ph * 2) !== st0 && H.v > 0.6 && !H.air) crunch(0.1 + 0.02 * H.v);
+  }
   // a present that has come down: she opens it
   for (let i = 0; i < S_GIFTS; i++) { const g = gifts[i]; if (g[6] === 3 && near2(H, g[0], g[2]) < 1.3) { g[6] = 0; hideAt(SANTA.gift + i); puff(g[0], g[1] + 0.5, g[2], 60, 1.6, t); chime([0, 4, 7, 12], 0.08, 0.1); H.joy = 1.6; tell(oneOf(SURPRISE), 3.5); rocket(g[0], g[1] + 48, g[2], oneOf([3, 4, 1])); } }
   // the camera: turned by dragging; behind her again a moment after, while she walks
@@ -87,7 +97,7 @@ function tapScene(px, py) {
 }
 // throw a snowball at a place, or at a child, a little ahead of where it is going
 function hurl(p, e) {
-  const H = HERO; if (H.wind > 0 || BT.on && (F[TIME] < H.load || BT.t > 60)) return; H.load = F[TIME] + 0.95; H.loose = 0; if (!e && !p) { let b = 0.5; for (const o of KD) { const d = near2(H, o.x, o.z), a = abs(angd(atan2(o.x - H.x, o.z - H.z), WC.a)); if (d < 20 && a < b) { b = a; e = o; } } H.loose = BT.on ? 0.8 : 0; if (!e) p = [H.x + 11 * sin(WC.a), H.y, H.z + 11 * cos(WC.a)]; }
+  const H = HERO; if (H.swim || H.leap || H.wind > 0 || BT.on && (F[TIME] < H.load || BT.t > 60)) return; H.load = F[TIME] + 0.95; H.loose = 0; if (!e && !p) { let b = 0.5; for (const o of KD) { const d = near2(H, o.x, o.z), a = abs(angd(atan2(o.x - H.x, o.z - H.z), WC.a)); if (d < 20 && a < b) { b = a; e = o; } } H.loose = BT.on ? 0.8 : 0; if (!e) p = [H.x + 11 * sin(WC.a), H.y, H.z + 11 * cos(WC.a)]; }
   if (e) { const d = near2(H, e.x, e.z) / BALL_V + 0.3, v = e.v; p = [e.x + (e.hx || 0) * v * d * 0.9, e.y + 0.75, e.z + (e.hz || 0) * v * d * 0.9]; }
   H.aim = p; H.wind = 0.5; H.yaw = atan2(p[0] - H.x, p[2] - H.z);
 }

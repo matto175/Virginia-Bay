@@ -236,10 +236,41 @@ fn childPose(p0: vec3f, n0: vec3f, bone: u32, w: f32, tint: vec4f, T: f32) -> KP
   p.y += (.05 + .05 * g) * g * abs(cos(ph)) - .24 * cr; if (act == 2u) { p.y += .16 * k * abs(sin(T * 6.)); } if (act == 6u) { p.y += .02 * k * abs(sin(T * 11.)); }
   return KP(p, n);
 }
+// Virginia on the owl's back (kind 9), or swimming (kind 10): r = where in the stroke, g = how fast, b = arms up for joy
+fn riderPose(p0: vec3f, n0: vec3f, bone: u32, w: f32, tint: vec4f, T: f32, swim: bool) -> KP {
+  var p = p0; var n = n0; let ph = tint.r * 6.2831853; let g = tint.g; let joy = tint.b;
+  if (bone == 6u) { let pv = vec3f(0., .98, 0.); let a = select(-.08, -.62, swim) * w; let b = w * .25 * sin(T * .6); p = turnY(p, b); n = turnY(n, b); p = pv + rotX(p - pv, a); n = rotX(n, a); }
+  if (bone == 1u || bone == 2u) {
+    let sx = select(-1., 1., bone == 2u); let pv = vec3f(sx * .125, .87, 0.); var a = -.95 + .05 * sin(T * 2. + sx); var u = -sx * .12;
+    if (swim) { a = -1.55 - .75 * sin(ph + select(3.14159, 0., sx > 0.)) * (.35 + .65 * g); u = sx * (.35 + .3 * cos(ph + select(3.14159, 0., sx > 0.))); }
+    a *= 1. - joy; u = mix(u, sx * (2.5 + .25 * sin(T * 10. + sx)), joy); p = pv + rotX(rotZ(p - pv, u * w), a * w); n = rotX(rotZ(n, u * w), a * w);
+  }
+  if (bone == 3u || bone == 4u || bone == 7u || bone == 8u) {
+    let sx = select(-1., 1., (bone & 3u) == 3u); let pv = vec3f(sx * .07, .54, 0.); var a = -1.15; var b = 1.25; var u = sx * .62;
+    if (swim) { let o = ph * 2. + select(3.14159, 0., sx > 0.); a = (.2 + .3 * g) * sin(o); b = (.15 + .3 * g) * max(0., cos(o)); u = sx * .08; }
+    if (bone > 4u) { let kv = vec3f(sx * .075, .29, .02); p = kv + rotX(p - kv, b * w); n = rotX(n, b * w); p = pv + rotZ(rotX(p - pv, a), u); n = rotZ(rotX(n, a), u); }
+    else { p = pv + rotZ(rotX(p - pv, a * w), u * w); n = rotZ(rotX(n, a * w), u * w); }
+  }
+  let c = vec3f(0., .56, 0.); let up = ss(.5, .62, p.y); let lean = select((.12 + .3 * g) * up, .5 + .5 * g, swim); p = c + rotX(p - c, lean); n = rotX(n, lean);
+  return KP(p, n);
+}
+// the white owl (civetta.js): r = where in the beat, g = how wide
+fn owlBones(p0: vec3f, n0: vec3f, bone: u32, w: f32, tint: vec4f, T: f32) -> KP {
+  var p = p0; var n = n0; let ph = tint.r * 6.2831853; let g = tint.g;
+  if (bone >= 1u && bone <= 4u) {
+    let sx = select(-1., 1., (bone & 1u) == 1u); let a1 = sx * (.1 + .75 * g * sin(ph)); let a2 = sx * (-.06 + .7 * g * sin(ph - 1.1)); let tw = -.3 * g * cos(ph);
+    if (bone > 2u) { let k = vec3f(sx * 1.22, .16, .2); p = k + rotZ(rotX(p - k, tw), a2); n = rotZ(rotX(n, tw), a2); }
+    let s = vec3f(sx * .28, .13, .1); p = s + rotZ(p - s, a1); n = rotZ(n, a1);
+  }
+  if (bone == 5u) { let k = vec3f(0., .02, -.62); let a = .1 * sin(ph - 1.) * g + .04 * sin(T * 1.3); p = k + rotX(p - k, a); n = rotX(n, a); }
+  if (bone == 6u) { let k = vec3f(0., .2, .6); let a = .35 * sin(T * .5) * ss(.1, .7, sin(T * .23)); let b = .06 * sin(ph) * g; p = k + turnY(rotX(p - k, b), a); n = turnY(rotX(n, b), a); }
+  return KP(p, n);
+}
 fn rigPose(p0: vec3f, n0: vec3f, ec: f32, tint: vec4f) -> KP {
   let e = u32(ec * 255. + .5); let bone = e >> 4u; let w = f32(e & 15u) / 15.; let kind = u32(tint.a * 255. + .5);
   let T = view.cam.w * view.misc.w; let f0 = tint.r * 6.2831853; let g = tint.g; var p = p0; var n = n0;
-  if (kind == 0u || kind > 8u) { return KP(p, n); }
+  if (kind == 0u || kind > 11u) { return KP(p, n); }
+  if (kind == 11u) { return owlBones(p, n, bone, w, tint, T); } if (kind > 8u) { return riderPose(p, n, bone, w, tint, T, kind == 10u); }
   if (kind == 8u) { return childPose(p, n, bone, w, tint, T); }
   if (bone == 12u || (bone == 6u && kind != 2u && kind != 3u && kind < 6u)) { // heads look about, now and then
     let a = w * (.3 * sin(T * .43 + f0) * ss(-.2, .5, sin(T * .27 + f0 * 2.)) ) * (1. - .6 * g); p = turnY(p, a); n = turnY(n, a);

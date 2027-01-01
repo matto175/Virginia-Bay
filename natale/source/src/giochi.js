@@ -112,7 +112,7 @@ function play(m) {
   if (m === WALK) { home = WALK; body.classList.add('w'); toggleText(); canvas.className = 'd'; if (!HERO.seen) placeHero(1.4, 171, PI); WC.cut = 1; return; }
   body.classList.add('y'); $('y1').textContent = $('y2').textContent = ''; $('ar').style.display = m === SLEIGH ? '' : 'none'; btns([]); $('y').className = 'm' + m; note.className = '';
   if (m === KINGS_) { shotI = 0; shotT = 0; shotCut = true; chap = -1; btns([['Prossima tappa', nextChapter], ['Cambia visuale', () => { shotI++; shotT = 0; shotCut = true; }]]); }
-  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Usa le frecce, o fai scorrere il dito: segui la freccia d’oro!' : 'Sposta il mouse o usa le frecce: segui la freccia d’oro!', 6); }
+  if (m === SLEIGH) { startDrive(); DR.cut = 1; DR.tx = DR.ty = 0; mx = innerWidth / 2; my = innerHeight / 2; sleighBtns(); DR.onHit = hit; tell(mob ? 'Usa il comando rotondo: segui la freccia d’oro!' : 'Sposta il mouse o usa il comando rotondo: segui la freccia d’oro!', 6); }
   if (m === TRIS) { G3.mode = 'cpu'; G3.score = [0, 0, 0]; new3(); trisBtns(); }
   if (m === BALLGAME) { startMatch(); canvas.className = 'c'; body.classList.add('w'); btns([['Ricomincia', startMatch]]); }
   if (m === TOMB) { $('t').style.display = 'grid'; tombSetup(); }
@@ -126,8 +126,8 @@ const clockOf = (s) => `${floor(s / 60)}:${String(floor(s % 60)).padStart(2, '0'
 // flying or on foot
 const toggleText = () => { $('xw').lastChild.textContent = home === WALK ? 'Vola' : 'Cammina'; };
 function flyOrWalk() {
-  if (home === WALK) { home = FREE; if (PM) leave(true); F[CY] += 1.5; toggleText(); tell(mob ? 'Tieni il dito giù per volare' : 'Tieni premuto il mouse per volare, spostalo per girare', 4); }
-  else { if (PM) leave(true); const x = F[CX] + 5 * sin(F[YAW]), z = F[CZ] - 5 * cos(F[YAW]), p = landAt(x, z); placeHero(p[0], p[1], PI - F[YAW]); play(WALK); tell(mob ? 'Tocca dove vuoi andare' : 'Clicca dove vuoi andare', 3); }
+  if (home === WALK) { home = FREE; if (PM) leave(true); if (HERO.seen) { F[CX] = HERO.x; F[CY] = HERO.y + 2.2; F[CZ] = HERO.z; } else F[CY] += 1.5; F[PIT] = 0.05; F[VY] = 9; OW.want = 4.5; toggleText(); tell(mob ? 'In volo con Fiocca, la civetta bianca! Usa il comando rotondo' : 'In volo con Fiocca, la civetta bianca! Usa il comando rotondo o tieni premuto il mouse', 5); }
+  else { if (PM) leave(true); const x = OW.on ? OW.x : F[CX] + 5 * sin(F[YAW]), z = OW.on ? OW.z : F[CZ] - 5 * cos(F[YAW]), p = landAt(x, z); placeHero(p[0], p[1], PI - F[YAW]); play(WALK); tell(mob ? 'Tocca dove vuoi andare' : 'Clicca dove vuoi andare', 3); }
 }
 // stop playing; `stay`: another game or the menu follows, so do not go back to walking
 function leave(stay) {
@@ -144,7 +144,7 @@ function playFrame(dt) {
   else if (PM === SLEIGH) {
     const D = DR, dz = (v) => { const a = min(1, max(0, abs(v) - 0.14) / 0.6); return (0.45 * a + 0.55 * a * a) * Math.sign(v); }; let tx, ty;
     if (tN > 0) { const s = 4 / min(innerWidth, innerHeight); tx = clamp((tx_() - tx0) * s, -1, 1); ty = -clamp((ty_() - ty0) * s, -1, 1); } else if (mob) tx = ty = 0; else { tx = dz(mx / innerWidth * 2 - 1); ty = -dz(my / innerHeight * 2 - 1); }
-    if (kr || kl) tx = kr - kl; if (kf || kb || ku || kd) ty = clamp(kf + ku - kb - kd, -1, 1); D.tx = tx; D.ty = ty; D.boost = ks || mB & 1 || tN > 1 ? 1 : 0;
+    if (JOY.on) { tx = JOY.x; ty = -JOY.y; } else if (!mob && $('js').matches(':hover')) tx = ty = 0; if (kr || kl) tx = kr - kl; if (kf || kb || ku || kd) ty = clamp(kf + ku - kb - kd, -1, 1); D.tx = tx; D.ty = ty; D.boost = ks || mB & 1 || tN > 1 ? 1 : 0;
     $('y1').textContent = D.done ? `Tutti gli ${D.goals.length} doni consegnati in ${clockOf(D.clock)}` : `Doni consegnati ${D.n} di ${D.goals.length}`; const b = +store('vbSlitta' + (easy ? '2' : '')) || 0; $('y2').textContent = D.done ? 'Vola dove vuoi, o ricomincia' : `Tempo ${clockOf(D.clock)}${b ? ` · Record ${clockOf(b)}` : ''} · ${round(D.dist / 5) * 5 || 5} m${D.up > 12 ? ', più in alto' : D.up < -12 ? ', più in basso' : ''}`;
     $('ar').style.transform = `rotate(${-(D.dir || 0) / DEG}deg)`; $('ar').style.visibility = D.done ? 'hidden' : '';
   }

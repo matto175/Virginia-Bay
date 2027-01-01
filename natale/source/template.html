@@ -154,9 +154,10 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 /* the guide: arrow, goal, distance; the sleigh's buttons for a finger */
 #gu { position: absolute; top: .7em; left: 50%; display: none; align-items: center; gap: .6em; transform: translateX(-50%); max-width: calc(var(--w) - 17em); padding: .3em .4em .3em .7em; border-radius: 2em; background: #0b1733d9; box-shadow: inset 0 0 0 2px #e8bd5a; z-index: 1; } .g #gu { display: flex; } .y #gu, .p #gu, .fin #gu, .parla #gu { display: none; }
 #gu svg { flex: none; width: 2.1em; height: 2.1em; fill: #ffb81e; stroke: #0b1733; stroke-width: 1; } #gu p { margin: 0; line-height: 1.15; } #gu p b { margin-left: .4em; color: #ffd766; white-space: nowrap; } #gu button { flex: none; padding: .5em .9em; border-radius: 2em; background: var(--gold); color: #0b1733; font-weight: 700; } #gu #gn { padding: .4em .6em; background: #1c3a6e; color: #ffd766; font-size: 1.1em; } #gu button:hover { filter: brightness(1.15); }
-#dp { position: absolute; right: 1em; bottom: 1em; display: none; grid-template: repeat(3, 3.7em) / repeat(3, 3.9em); gap: .3em; touch-action: none; } #dp button { background: #0b1733b0; box-shadow: inset 0 0 0 2px #e8bd5a; border-radius: .7em; color: #ffd766; font-size: 1.5em; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 1.35em; } #dp .on { background: #e8bd5a; color: #0b1733; }
-#dp [data-k=u] { grid-area: 1/2; } #dp [data-k=l] { grid-area: 2/1; } #dp [data-k=r] { grid-area: 2/3; } #dp [data-k=d] { grid-area: 3/2; } #dp [data-k=t] { grid-area: 2/2; font-size: 1em; font-weight: 700; }
-@media (pointer: coarse) { .y #y.m2 ~ #dp { display: grid; } }
+#js { position: absolute; left: 1em; bottom: 4.6em; width: 8.6em; height: 8.6em; display: none; border-radius: 50%; background: radial-gradient(#0b173366, #0b1733b8); box-shadow: inset 0 0 0 2px #e8bd5a, 0 0 1em #0b173399; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; z-index: 1; } .g #js { display: block; } .p #js, .y #js, .fin #js, .parla #js { display: none; } .y #y.m2 ~ #js, .y #y.m6 ~ #js { display: block; }
+#js svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #ffd766; opacity: .75; } #jk { position: absolute; inset: 29%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0c4, #e8bd5a 55%, #a87a22); box-shadow: 0 .15em .5em #000a; transform: none; } #js.on { cursor: grabbing; } #js:not(.on) #jk { transition: transform .15s; }
+#dp { position: absolute; right: 1em; bottom: 5em; display: none; gap: .5em; touch-action: none; } .g:not(.w):not(.y) #dp, .y #y.m2 ~ #dp { display: grid; } .p #dp, .fin #dp { display: none !important; } .y #y.m2 ~ #dp [data-k=u], .y #y.m2 ~ #dp [data-k=d] { display: none; }
+#dp button { padding: .85em 1.1em; clip-path: var(--cut); background: #0b1733c7; box-shadow: inset 0 0 0 2px #e8bd5a99; touch-action: none; user-select: none; -webkit-user-select: none; } #dp .on { background: #e8bd5a; color: #0b1733; }
 .album li { grid-template-columns: 1.7em 1fr auto !important; } .album li b { grid-column: 2; } .album li span { grid-column: 2; } .album button { grid-area: 1 / 3 / 3; align-self: center; padding: .45em .8em; border-radius: 1.5em; background: #1c3a6e; color: #ffd766; } .album button.on { background: var(--gold); color: #0b1733; }
 .m #t { z-index: 8; } .parts .album li span { padding-right: .6em; }
 @media (pointer: coarse) and (max-height: 430px), (pointer: coarse) and (orientation: portrait) and (max-width: 430px) { #g { grid-template-columns: 1fr 1fr; } #g > * { grid-column: 1 / 3; } #g #sn { grid-column: 1; } #g #sl { grid-column: 2; } #g #sn[style*=none] + #sl { grid-column: 1 / 3; } #g .btn { padding-left: .3em; padding-right: .3em; } }
@@ -183,11 +184,11 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 .board { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; } .board i { display: grid; place-items: center; height: 1.7em; font-style: normal; font-size: .85em; background: #0b1733cc; color: #f2eadb99; } .board .on { background: #e8bd5a; color: #0b1733; } .board .now { background: #d8323a; color: #fff; }
 /* low screens (phones, also held upright, when the page is turned): the panel goes to the left, out of the game's way */
 @media (max-height: 520px) {
-  .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+   .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
   .m2 div, .m3 div, .m6 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
 }
 @media (orientation: portrait) and (pointer: coarse) {
-  .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
+   .y #y.m2, .y #y.m3, .y #y.m6 { left: .8em; bottom: .6em; transform: none; justify-items: start; text-align: left; max-width: 27%; gap: .3em; }
   .m2 div, .m3 div, .m6 div { justify-content: flex-start !important; } #y1 { font-size: 1.3em; } #y button { padding: .45em .8em; } #n { font-size: 1.5em; } #ar { width: 2.6em; height: 2.6em; }
 }
 @media (pointer: coarse) { #y0 span { display: none; } .game { padding-top: 3.4em; } }
@@ -201,6 +202,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* a phone on its side: a smaller title, so that the menu fits */
 @media (pointer: coarse) and (max-height: 430px), (pointer: coarse) and (orientation: portrait) and (max-width: 430px) { h1 { font-size: 2.4em; } #p { margin: .3em 0 .6em; } #g { gap: .4em; } #d { padding: .4em; } }
+@media (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (orientation: portrait) { .y #y.m2, .y #y.m6 { top: .6em; bottom: auto; max-width: calc(var(--w) * .46); } .y #js { bottom: 1em; } .y #n { top: auto; bottom: 32%; } }
 </style>
 </head>
 <body class=l>
@@ -229,7 +231,8 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
       <span><b>Shift</b>Più veloce</span>
       <span><b>Spazio</b>Salta</span>
       <span><b>X</b>Palla di neve</span>
-      <span><b>F</b>Vola / cammina</span>
+      <span><b>F</b>Vola sulla civetta / cammina</span>
+      <span><b>E</b><b>Q</b>In volo: su, giù</span>
       <span><b>K</b>Salva e scegli la partita</span>
       <span><b>N</b>Mappa</span>
       <span><b>L</b>Album</span>
@@ -248,7 +251,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
       <a href=https://ko-fi.com/noniv target=_blank><svg viewBox="0 0 24 24"><path fill-rule=evenodd d="M2 5h16.5a4.5 4.5 0 0 1 0 9H17a6 6 0 0 1-6 5H8a6 6 0 0 1-6-6zM17 8v3h1.5a1.5 1.5 0 0 0 0-3zM9.5 15.5 5.9 12a2.2 2.2 0 0 1 3.6-2.5 2.2 2.2 0 0 1 3.6 2.5z"/></svg>Support on Ko-fi</a>
     </p>
     <p>Basata su Atlantis di Maksymilian Dendura, licenza MIT.</p></details>
-    <p id=h>Tocca un posto per andarci o un personaggio per parlargli. Trascina a sinistra per camminare, a destra per guardarti intorno. I pulsanti in basso aprono i giochi, la mappa e l’album.</p>
+    <p id=h>Tocca un posto per andarci o un personaggio per parlargli. Il comando rotondo a sinistra ti fa camminare, nuotare e volare; trascina il dito per guardarti intorno. I pulsanti in basso aprono i giochi, la mappa e l’album.</p>
 
   </div>
 </div>
@@ -277,7 +280,8 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
   <div id=y3></div>
   <button id=y0>Esci dal gioco<span> (Esc)</span></button>
 </div>
-<div id=dp><button data-k=u aria-label="Più in alto">▲</button><button data-k=l aria-label="A sinistra">◀</button><button data-k=r aria-label="A destra">▶</button><button data-k=d aria-label="Più in basso">▼</button><button data-k=t>Turbo</button></div>
+<div id=js role=application aria-label="Comando per muoversi"><svg viewBox="0 0 100 100" aria-hidden=true><path d="M50 7l7 9H43zM50 93l7-9H43zM7 50l9-7v14zM93 50l-9-7v14z"/></svg><i id=jk></i></div>
+<div id=dp><button data-k=u>▲ Su</button><button data-k=d>▼ Giù</button><button data-k=t>Turbo</button></div>
 <p id=n role=status></p>
 <pre id=i></pre>
 <script>

@@ -577,9 +577,10 @@ function frame(now) {
   const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
   const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
   const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-  const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; if (abs(dyw) + abs(dpt) > 2e-4 && mB + tN) sLook = 0; else if (sLook > 0) pitch += lookUp(dt); { const lim = mob ? 1.05 : 1.55; pitch = clamp(pitch, -lim, lim); } // a finger never ends up flying straight up
+  const turn = kr - kl + JOY.x, fly = home === FREE && (!menu || OW.on) && owlBefore(!menu && (kf || kb || kl || kr || ku || kd || JOY.on || mB & 1));
+  const yaw = F[YAW] + dyw + (fly ? turn * 1.15 * dt : 0); let pitch = F[PIT] - dpt; if (fly && (JOY.on || kf) && !(mB & 3) && ptr.size < 2 && sLook <= 0) { if (abs(dpt) > 1e-5) owlT = 2.5; else if ((owlT -= dt) < 0) pitch += (-0.06 - pitch) * (1 - exp(-dt * 0.7)); } // steered by the stick alone she levels out if (abs(dyw) + abs(dpt) > 2e-4 && mB + tN) sLook = 0; else if (sLook > 0) pitch += lookUp(dt); { const lim = mob ? 1.05 : 1.55; pitch = clamp(pitch, -lim, lim); } // a finger never ends up flying straight up
   // one finger flies forward, a second flies fast
-  const sp = (ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = clamp(kf + (tN > 0 || mB & 1 ? 1 : 0), 0, 1) - (kb || (mB & 2 && document.pointerLockElement) ? 1 : 0), mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+  const sp = (fly ? (ks ? 48 : 16) : ks || tN > 1 ? 100 : 12.5) * spd, k = 1 - exp(-dt * 5), mf = clamp(kf + (tN > 0 || mB & 1 ? 1 : 0) - (JOY.y < 0 ? JOY.y : 0) + (fly && JOY.on && abs(JOY.x) > 0.5 && JOY.y < 0.3 ? 0.45 : 0), 0, 1) - (JOY.y > 0 ? JOY.y * 0.6 : 0) - (kb || (mB & 2 && document.pointerLockElement) ? 1 : 0), mr = fly ? 0 : kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
   const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
   let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
   const rad = sqrt(x * x + z * z); if (rad > 6000) { x *= 6000 / rad; z *= 6000 / rad; }
@@ -588,6 +589,7 @@ function frame(now) {
   F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[CX] = x; F[CY] = y; F[CZ] = z;
   // collision (collide.js); key C disables it
   if (solid) { collide(px, py, pz); x = F[CX]; y = F[CY]; z = F[CZ]; }
+  if (fly) owlAfter(dt);
   for (let i = 1; i < SLOW; i++) render0(); // ?slow: extra frames drawn and discarded
   render();
   snap(); if (hud) stats(dtr);
@@ -613,23 +615,24 @@ const key = (e, v) => {
 };
 addEventListener('keydown', (e) => { if (!menu || e.code === 'KeyH') key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = mB = 0; };
+const stickDraw = stickUp();
+const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; JOY.on = false; JOY.x = JOY.y = 0; tId = -1; tN = mB = 0; };
 addEventListener('blur', release);
 const capture = () => { if (mob) return; const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
 // mouse, pointer free so that the buttons on the scene can be clicked: hold left to fly and slide to steer, hold right to
 // look around on the spot. V captures the pointer instead: it looks by itself, left flies forward, right backward
 // on foot: a click or a tap goes there (in the snowball match it throws); dragging turns the view; on a touch screen a finger
 // that goes down on the left is the stick that walks
-const ptr = new Map(), onFoot = (e) => {
+let owlT = 0; const ptr = new Map(), onFoot = (e) => {
   let x = e.clientX, y = e.clientY; if (rot.matches) { x = e.clientY; y = innerWidth - e.clientX; } const p = ptr.get(e.pointerId);
   if (e.type === 'pointerdown') { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x, y, x0: x, y0: y, t: performance.now(), far: 0, stick: e.pointerType !== 'mouse' && x < canvas.offsetWidth * 0.42 }); if (PM === BALLGAME && e.pointerType === 'mouse' && !e.button) tapScene(x, y); return; }
   if (!p) return;
   if (e.type === 'pointermove') {
-    p.far = max(p.far, hypot(x - p.x0, y - p.y0)); if (p.stick && p.far > 9) { const R = min(canvas.offsetWidth, canvas.offsetHeight) * 0.16, X = (x - p.x0) / R, Y = (y - p.y0) / R, l = max(1, hypot(X, Y)); JOY.on = true; JOY.x = X / l; JOY.y = Y / l; } else if (!p.stick && p.far > 4) { mdx += x - p.x; mdy += y - p.y; } p.x = x; p.y = y;
-  } else { ptr.delete(e.pointerId); if (p.stick) JOY.on = false; if (e.type === 'pointerup' && p.far < 10 && performance.now() - p.t < 450 && !(PM === BALLGAME && e.pointerType === 'mouse')) tapScene(x, y); }
+    p.far = max(p.far, hypot(x - p.x0, y - p.y0)); if (p.stick && p.far > 9) { const R = min(canvas.offsetWidth, canvas.offsetHeight) * 0.16, X = (x - p.x0) / R, Y = (y - p.y0) / R, l = max(1, hypot(X, Y)); JOY.on = true; JOY.x = X / l; JOY.y = Y / l; } else if (!p.stick && p.far > 4) { const k = PM ? 1 : 1.8; mdx += (x - p.x) * k; mdy += (y - p.y) * k; } p.x = x; p.y = y;
+  } else { ptr.delete(e.pointerId); if (p.stick) { JOY.on = false; JOY.x = JOY.y = 0; } if (PM && e.type === 'pointerup' && p.far < 10 && performance.now() - p.t < 450 && !(PM === BALLGAME && e.pointerType === 'mouse')) tapScene(x, y); }
 };
 const mouse = (e) => {
-  if (menu) return; if (PM === WALK || PM === BALLGAME) { onFoot(e); return; }
+  if (menu) return; if (PM === WALK || PM === BALLGAME || !PM && e.pointerType !== 'mouse') { onFoot(e); return; }
   if (PM) { // the games: where the pointer is, a click on the board
     if (e.pointerType === 'mouse') mB = e.buttons & 3; mx = e.clientX; my = e.clientY; if (rot.matches) { mx = e.clientY; my = innerWidth - e.clientX; }
     if (e.type === 'pointerdown' && PM === TRIS) { if (G3.over && G3.wait > 1e8) { if (performance.now() - G3.ended > 1500) new3(3 - G3.first); } else if (mine3()) { const k = cellAt(mx, my); if (k >= 0) put3(k); } } return;
@@ -663,7 +666,7 @@ bell.onclick = () => { bell.blur(); call(); };
 // (template.html), so the touch axes turn too.
 const rot = matchMedia('(orientation:portrait) and (pointer:coarse)');
 const touch = (e) => {
-  e.preventDefault(); if (menu || PM === WALK || PM === BALLGAME) return; tN = e.touches.length;
+  e.preventDefault(); if (menu || !PM || PM === WALK || PM === BALLGAME) return; tN = e.touches.length;
   let f = null, first = false; for (let i = 0; i < tN; i++) if (e.touches[i].identifier === tId) f = e.touches[i];
   if (!f) { tId = -1; if (tN) { f = e.touches[0]; tId = f.identifier; first = true; } }
   if (f) {
@@ -682,7 +685,7 @@ $('d').onclick = () => {
   // phones: full screen and landscape; if refused the style sheet still rotates the page
   if (mob) document.documentElement.requestFullscreen?.()?.then(() => screen.orientation.lock('landscape')).catch(() => 0);
   else $('d').blur();
-  if (!told) { told = true; tell(mob ? 'Tocca dove vuoi andare. Dito a sinistra per camminare, a destra per guardare' : 'Clicca dove vuoi andare, trascina per guardarti intorno', 8); }
+  if (!told) { told = true; tell(mob ? 'Tocca dove vuoi andare, o usa il comando rotondo' : 'Clicca dove vuoi andare, trascina per guardarti intorno', 8); }
 };
 $('o').onclick = () => ui(true);
 $('po').onclick = () => { $('d').click(); goPlace(0, 630, 0); };

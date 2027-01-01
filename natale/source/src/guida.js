@@ -46,11 +46,11 @@ const guMeet = (k, n) => walkTo(k.x, k.z, () => { if (near2(HERO, k.x, k.z) < 2.
 
 const guSet = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'text') e.textContent = v; else e.style[k] = v; } };
 function guFrame(dt, t) {
-  const on = !menu && (PM === WALK || PM === FREE) && !poGo && !body.classList.contains('fin'), id = on ? guNow() : null, W = PM === WALK, x = W ? HERO.x : F[CX], z = W ? HERO.z : F[CZ];
+  const on = !menu && (PM === WALK || PM === FREE) && !poGo && !body.classList.contains('fin'), id = on ? guNow() : null, W = PM === WALK, B = W || OW.on, x = B ? HERO.x : F[CX], z = B ? HERO.z : F[CZ];
   guSet(gu$('gu'), 'visibility', id ? 'visible' : 'hidden'); if (!id) { if (PM !== SLEIGH && GU.put) { hideAt(GUIDE.at); GU.put = false; } GU.T = null; GU.wait = 0; return; }
   if ((GU.wait -= dt) < 0) {
     GU.wait = 0.25; const T = GU.T = guGoal(id, x, z); GU.way = null; if (!T) return;
-    if (T.x !== undefined && W && reach && frontAt >= front.length && hypot(T.x, T.z) < 450 && hypot(x, z) < 450) { if (!(hypot(T.x - guX, T.z - guZ) < 7)) guField(T.x, T.z); GU.way = guWay(x, z, T.x, T.z) || GU.old; GU.old = GU.way; }
+    if (T.x !== undefined && W && reach && frontAt >= front.length && hypot(T.x, T.z) < 450 && hypot(x, z) < 450) { if (!(hypot(T.x - guX, T.z - guZ) < 7)) guField(T.x, T.z); GU.way = guWay(x, z, T.x, T.z) || (HERO.swim ? [T.x, T.z] : GU.old); GU.old = GU.way; }
     else if (T.x !== undefined) GU.way = [T.x, T.z];
     const d = T.x === undefined ? 0 : hypot(T.x - x, T.z - z); guSet(gu$('gt'), 'text', T.text); guSet(gu$('gd'), 'text', d > 4 ? `${d < 30 ? round(d) : round(d / 5) * 5} m` : ''); guSet(gu$('gb'), 'text', T.b); guSet(gu$('ga'), 'display', T.x === undefined || d < 2 ? 'none' : '');
   }
@@ -64,5 +64,5 @@ function guFrame(dt, t) {
 }
 gu$('gb').onclick = () => { gu$('gb').blur(); GU.wait = 0; GU.T?.f(); }; gu$('gn').onclick = () => { gu$('gn').blur(); guNext(); };
 
-// ---- the sleigh's buttons, for a finger: held down, like the arrow keys
-for (const b of gu$('dp').children) { const f = (v) => (e) => { e.preventDefault(); if (v) try { b.setPointerCapture(e.pointerId); } catch {} const k = b.dataset.k; if (k === 'l') kl = v; else if (k === 'r') kr = v; else if (k === 'u') kf = v; else if (k === 'd') kb = v; else ks = v; b.className = v ? 'on' : ''; }; b.onpointerdown = f(1); b.onpointerup = b.onpointercancel = f(0); b.oncontextmenu = (e) => e.preventDefault(); }
+// ---- up, down and fast, in flight and in the sleigh: held down, like the keys
+for (const b of gu$('dp').children) { const f = (v) => (e) => { e.preventDefault(); if (v) try { b.setPointerCapture(e.pointerId); } catch {} const k = b.dataset.k; if (k === 'u') ku = v; else if (k === 'd') kd = v; else ks = v; b.className = v ? 'on' : ''; }; b.onpointerdown = f(1); b.onpointerup = b.onpointercancel = f(0); b.oncontextmenu = (e) => e.preventDefault(); }

@@ -154,7 +154,10 @@ function moveKids(dt, t) {
   if (dt > 0) for (const e of KD) {
     const d = near2(e, F[CX], F[CZ]); if (d > 170 && !e.foe) { e.away = (e.away || 0) + dt; if (e.away < 0.25) continue; moveKid(e, min(e.away, 0.3), t); e.away = 0; } else { if (d < 9 && PM === WALK && !menu && !(TK.on && TK.who.kid === e)) makeWay(e, dt); moveKid(e, dt, t); }
   }
-  if (HERO.seen && PM !== WALK && PM !== BALLGAME) { HERO.v = 0; HERO.air = false; poseKid(HERO, PM === TRIS && G3.over ? ACT.CHEER : 0, 1, dt, 1.04); }
+  if (OW.on && PM) OW.on = false; if (OW.on) { owlPose(dt); HERO.seen = false; } else owlHide();
+  if (HERO.seen && PM && PM !== WALK && PM !== BALLGAME && HERO.leap) { HERO.leap.t = 9; leapFrame(0); } if (!(HERO.swim && HERO.seen)) swimHide();
+  if (HERO.seen && HERO.swim && PM !== WALK && PM !== BALLGAME) swimPose(dt);
+  else if (HERO.seen && PM !== WALK && PM !== BALLGAME) { HERO.v = 0; HERO.air = false; poseKid(HERO, PM === TRIS && G3.over ? ACT.CHEER : 0, 1, dt, 1.04); }
   moveBalls(dt, t);
 }
 

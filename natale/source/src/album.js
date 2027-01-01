@@ -31,7 +31,7 @@ function finale() {
 function badge(pop) { const n = AL.done.length, b = $('ba'); b.textContent = `${n}/${MISSIONS.length}`; if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } $('st').textContent = `${AL.stars.length}/${STARS.length}`; }
 let starT = 0;
 function moveStars(dt, t) {
-  const r = PM === SLEIGH ? 13 : PM === WALK || PM === BALLGAME ? 1.5 : 4.2, x = PM === SLEIGH ? DR.x : PM === WALK || PM === BALLGAME ? HERO.x : F[CX], y = PM === SLEIGH ? DR.y : PM === WALK || PM === BALLGAME ? HERO.y + 0.8 : F[CY], z = PM === SLEIGH ? DR.z : PM === WALK || PM === BALLGAME ? HERO.z : F[CZ]; starT -= dt;
+  const oz = !PM && OW.on, r = PM === SLEIGH ? 13 : PM === WALK || PM === BALLGAME ? 1.5 : 4.2, x = PM === SLEIGH ? DR.x : PM === WALK || PM === BALLGAME || oz ? HERO.x : F[CX], y = PM === SLEIGH ? DR.y : PM === WALK || PM === BALLGAME ? HERO.y + 0.8 : oz ? HERO.y : F[CY], z = PM === SLEIGH ? DR.z : PM === WALK || PM === BALLGAME || oz ? HERO.z : F[CZ]; starT -= dt;
   for (const s of STARS) {
     if (!s.y) { s.y = floorAt(s.x, s.z) + 1.25; if (AL.stars.includes(s.i)) hideAt(s.at); } if (AL.stars.includes(s.i)) continue; const d = hypot(s.x - F[CX], s.z - F[CZ]); if (d > 420) continue;
     putAt(s.at, s.x, s.y + 0.12 * sin(t * 2 + s.i), s.z, 1, qYaw(t * 1.6 + s.i)); if (starT < 0 && d < 160) puff(s.x, s.y - 0.4, s.z, 1, 1.3, t);
@@ -42,7 +42,7 @@ function moveStars(dt, t) {
   if (starT < 0) starT = 0.12;
 }
 // everything that moves besides the sleigh, the caravan, the tables and the children
-function moveWorld(dt, t) { spread(250); moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); parlaTick(dt); guFrame(dt, t); }
+function moveWorld(dt, t) { stickDraw(); spread(250); moveStars(dt, t); moveFire(dt); if (!menu) moveBubbles(dt); parlaTick(dt); guFrame(dt, t); }
 
 // ---- the sheets: games, album, map
 const shut = () => { $('t').style.display = 'none'; $('t').textContent = ''; sheet = ''; }; let sheet = '';

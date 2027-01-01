@@ -10,8 +10,8 @@ function salvaLeggi() {
 }
 function salva() {
   if (!salvaOn || poGo) return; const r = (v) => round(v * 100) / 100, p = { ...salvaP, v: 1 };
-  if (HERO.seen && !HERO.air) p.eroe = [r(HERO.x), r(HERO.z), r(HERO.yaw)];
-  if (PM !== TRAVEL) { if (home === WALK) delete p.volo; else if (!PM) p.volo = [F[CX], F[CY], F[CZ], F[YAW], F[PIT]].map(r); }
+  if (HERO.seen && !HERO.air) { const w = HERO.swim || HERO.leap ? HERO.dry : null; if (w || !HERO.swim && !HERO.leap) p.eroe = [r(w ? w[0] : HERO.x), r(w ? w[1] : HERO.z), r(HERO.yaw)]; }
+  if (PM !== TRAVEL) { if (home === WALK) delete p.volo; else if (!PM) p.volo = [...(OW.on ? [OW.x, OW.y, OW.z] : [F[CX], F[CY], F[CZ]]), F[YAW], F[PIT]].map(r); }
   if (!p.eroe && !p.volo) return; // only the menu so far
   p.amici = KD.flatMap((e, i) => (e.friend ? [i] : [])); p.magi = r(cS); p.tris = G3.lv;
   try { localStorage[SALVA_KEY] = JSON.stringify(p); salvaKo = false; } catch { salvaKo = true; }
@@ -22,7 +22,7 @@ function salvaMenu() {
   $('sv').textContent = salvaKo ? 'Questo browser non permette di salvare la partita' : salvaP ? `${partitaNow()?.nome || 'Partita'} · ${n} ${n === 1 ? 'stella' : 'stelle'} su ${STARS.length} · ${m} ${m === 1 ? 'avventura' : 'avventure'} su ${MISSIONS.length}` : '';
 }
 function salvaMetti(p) {
-  if (salvaNums(p.volo, 5)) { home = FREE; toggleText(); [F[CX], F[CY], F[CZ], F[YAW], F[PIT]] = p.volo; F[RESET] = 1; }
+  if (salvaNums(p.volo, 5)) { home = FREE; toggleText(); [F[CX], F[CY], F[CZ], F[YAW], F[PIT]] = p.volo; F[RESET] = 1; OW.on = false; OW.want = 6; }
   if (Array.isArray(p.amici)) for (const i of p.amici) if (KD[i]) KD[i].friend = 1;
   if (p.magi >= 0 && p.magi <= C_END) cS = p.magi; if ([0, 1, 2].includes(p.tris)) G3.lv = p.tris;
 }

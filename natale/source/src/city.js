@@ -184,7 +184,7 @@ function populate({ type, put, paint, MAP, balRun, gH, hard }) {
   // the game tables by the avenue: noughts and crosses, and the tombola (giochi.js)
   putTables({ type, put, occ });
   // children with a life of their own, Virginia, snowballs, the gold stars to find
-  putKids({ type, put });
+  putKids({ type, put }); putOwl({ type, put });
   { const mb = new MB(512); rig(mb, 0xf6f9ff, FUR); egg(mb, [0, 0, 0], 0.075, 0.075, 0.075, 9, 6); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const b of BALLS) b.i = put(t, 0, -900, 0, 1, Q0, 0); }
   { const mb = new MB(256); steady(mb, 0xffc93a, () => { star(mb, [0, 0, 0], 0.5, 0.22, 0.13); }); const t = type([mb.build()], K.SOLID, 1e9, 1e9, 1e9, 0, ALWAYS | NO_BAKE | NO_SHADOW); for (const s of STARS) s.at = put(t, 0, -900, 0, 1, Q0); }
   // the guide's arrow (guida.js), pointing along +z
