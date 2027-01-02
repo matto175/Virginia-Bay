@@ -49,21 +49,23 @@ const partitaId = () => Date.now().toString(36) + floor(Math.random() * 1e6).toS
 const partitaNome = () => { let i = 1; while (PTT.L.some((g) => sameName(g.nome, `Partita ${i}`))) i++; return `Partita ${i}`; };
 const albumCopia = (a = {}) => ({ stars: Array.isArray(a.stars) ? a.stars.filter((i) => STARS[i]) : [], done: Array.isArray(a.done) ? a.done.filter((i) => MISSIONS.some((m) => m.id === i)) : [], friends: +a.friends || 0, end: !!a.end });
 const posOk = (p) => p && p.v === 1 && (salvaNums(p.eroe, 3) || salvaNums(p.volo, 5)) ? p : null;
+// the adventures under the sea (mare/, key vbMare) go with the game being played
+const mareLeggi = () => { try { return localStorage.vbMare || ''; } catch { return ''; } }, mareMetti = (v) => { try { if (v) localStorage.vbMare = v; else localStorage.removeItem('vbMare'); } catch {} };
 function partiteLeggi() {
-  try { const s = JSON.parse(localStorage[PARTITE_KEY]); if (Array.isArray(s?.L)) PTT = { cur: '' + s.cur, L: s.L.filter((g) => g && typeof g.id === 'string' && typeof g.nome === 'string').map((g) => ({ id: g.id, nome: g.nome.slice(0, 24), at: +g.at || 0, p: posOk(g.p), album: albumCopia(g.album) })) }; } catch {}
+  try { const s = JSON.parse(localStorage[PARTITE_KEY]); if (Array.isArray(s?.L)) PTT = { cur: '' + s.cur, L: s.L.filter((g) => g && typeof g.id === 'string' && typeof g.nome === 'string').map((g) => ({ id: g.id, nome: g.nome.slice(0, 24), at: +g.at || 0, p: posOk(g.p), album: albumCopia(g.album), mare: typeof g.mare === 'string' ? g.mare : '' })) }; } catch {}
 }
 function partiteScrivi() { try { localStorage[PARTITE_KEY] = JSON.stringify(PTT); return true; } catch { salvaKo = true; return false; } }
 // the game being played, as it is now, into its place
 function partitaTieni() {
   let g = partitaNow(); if (!g) { g = { id: partitaId(), nome: partitaNome() }; PTT.L.unshift(g); PTT.cur = g.id; }
-  g.at = Date.now(); g.p = salvaP; g.album = albumCopia(AL); return partiteScrivi();
+  g.at = Date.now(); g.p = salvaP; g.album = albumCopia(AL); g.mare = mareLeggi(); return partiteScrivi();
 }
 function partitaNuovoNome(nome) { salva(); PTT.L.unshift({ id: PTT.cur = partitaId(), nome }); return partitaTieni(); }
 // put a game back in the world: on foot or in flight, with its own stars, friends and adventures
 function partitaMetti(g) {
   const p = g.p; PTT.cur = g.id; Object.assign(AL, albumCopia(g.album)); for (const s of STARS) s.y = 0; for (const e of KD) e.friend = 0; GU.kid = null; GU.T = null; GU.wait = 0; HERO.joy = 0;
   home = WALK; placeHero(...(p && salvaNums(p.eroe, 3) ? p.eroe : SALVA_START)); cS = 120; cSaid = ''; G3.lv = 1; for (const m of CARAVAN) m.yaw = null;
-  if (p) salvaMetti(p); toggleText(); salvaP = p; keepAlbum(); try { if (p) localStorage[SALVA_KEY] = JSON.stringify(p); } catch {}
+  if (p) salvaMetti(p); toggleText(); salvaP = p; keepAlbum(); mareMetti(g.mare); try { if (p) localStorage[SALVA_KEY] = JSON.stringify(p); } catch {}
 }
 function partitaVai(g, text) { salva(); if (!menu) ui(true); else shut(); partitaMetti(g); partiteScrivi(); $('d').click(); salva(); tell(text, 4); }
 const partitaDice = (g) => { const n = g.album.stars.length, m = g.album.done.length, d = new Date(g.at); return `${n} ${n === 1 ? 'stella' : 'stelle'} · ${m} ${m === 1 ? 'avventura' : 'avventure'} · ${d.toLocaleDateString('it', { day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('it', { hour: '2-digit', minute: '2-digit' })}`; };
